@@ -1,5 +1,6 @@
 """Backend entry point. Run: uv run python -m app.main"""
 
+import asyncio
 import logging
 import sys
 import threading
@@ -11,7 +12,8 @@ import uvicorn
 from fastapi import FastAPI
 
 from app import __version__
-from app.api import health, ws
+from app.api import automation, health, ws
+from app.automation.executor import Executor
 from app.config import Settings, _is_loopback
 from app.logging_setup import configure_logging
 from app.models.base import ModelProvider
@@ -27,6 +29,7 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
         yield
         if isinstance(app.state.models, OllamaProvider):
             await app.state.models.aclose()
+        await app.state.executor.close()
 
     app = FastAPI(
         title="OpenSkydive", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan
@@ -36,8 +39,13 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     app.state.screen_capture_allowed = False  # explicit user grant required, never persisted
     app.state.models = models or OllamaProvider(settings.ollama_url)
     app.state.vision_model = settings.vision_model
+    app.state.automation_allowed = False  # explicit user grant required, never persisted
+    app.state.executor = Executor(settings.browser_headless)
+    app.state.automation_lock = asyncio.Lock()
+    app.state.sessions = set()
     app.include_router(health.router)
     app.include_router(ws.router)
+    app.include_router(automation.router)
     return app
 
 
