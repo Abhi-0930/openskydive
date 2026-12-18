@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–2) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–3) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -49,6 +49,11 @@ Every message is a JSON envelope:
 | client → server | `screen.stream.start` / `.stop` | Periodic frames, `interval_ms` 250–60000. One stream per session. |
 | server → client | `permission.state` | Sent after `welcome` and after each `permission.set`. |
 | server → client | `monitors` | Display list, in virtual-desktop coordinates (can be negative). |
+| client → server | `models.list` | Answered with `models`: installed models, capabilities, selection, or `available: false` with the reason. |
+| client → server | `model.select` | Choose the vision model. Refused if it isn't installed or Ollama says it can't take images. |
+| client → server | `vision.ask` | `question`, `monitor`, `max_width` (default 1024). Requires screen permission and a selected model. Cancel with `task.cancel` using this message's id. |
+| server → client | `vision.delta` | Raw model output as it streams. |
+| server → client | `vision.answer` | `answer`, `observations[]`, `model`, `duration_ms`, image size. |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -101,6 +106,29 @@ sides can't drift.
 - **Self-capture.** The app window uses `setContentProtection(true)`
   (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+), so it is left out of its own screenshots. It is
   also hidden from other screen recorders.
+
+## Vision model (Phase 3)
+
+- **Provider interface.** `app/models/base.py` defines a small `ModelProvider` protocol
+  (`list_models`, `chat_stream`) and `ModelInfo`. `OllamaProvider` (`app/models/ollama.py`) is the
+  only implementation; a cloud adapter would implement the same two methods.
+- **Capabilities are read, not assumed.** `/api/show` reports `capabilities` (`vision`, `tools`) and
+  the context length for each model. If an older Ollama omits them, they're reported as unknown
+  (`null`), not as "no". Text-only models can't be selected for vision.
+- **Structured output.** The model gets a system prompt, the question, and the screenshot. Its
+  output is constrained to the JSON schema `{answer, observations[]}` through Ollama's `format`. If
+  the output doesn't parse anyway, the raw text is shown as the answer and a warning is logged.
+- **Prompt injection.** The system prompt marks text inside the screenshot as untrusted data, never
+  instructions. Phase 3 has no actions to hijack, but the rule is in place before Phase 4 adds them.
+- **Streaming and cancel.** Output streams back as `vision.delta` messages. Each session can have
+  one question in flight; a second gets `busy`. `task.cancel` with the question's id stops it and
+  replies `task.progress` with status `cancelled`.
+- **Never blocks the connection.** Model listing and selection run as background tasks, so a slow
+  or missing Ollama (refused connections take about 2 s on Windows) never delays heartbeats.
+- **Privacy.** `ollama_url` must be on this machine unless `OPENSKYDIVE_ALLOW_REMOTE_MODELS=1` is
+  set. The backend refuses to start otherwise, because screenshots would leave the computer.
+- **Memory.** Ollama loads a model on first use and unloads it after its keep-alive (5 minutes by
+  default). The app keeps no model in memory itself.
 
 ## Electron security
 
@@ -157,6 +185,7 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| httpx2 (Phase 3) | Async HTTP client with streaming for the Ollama API. It was already a test dependency, so it was promoted rather than adding another library. |
 | pillow (Phase 2) | Resize and JPEG-encode frames. OpenCV waits for change detection (Phase 7). |
 
 shadcn/ui and Zustand are deferred until the Phase 8 UI needs them. Phase 1 state is a single
