@@ -9,8 +9,8 @@ let backendReady: Promise<BackendInfo> | null = null
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 420,
-    height: 560,
+    width: 720,
+    height: 760,
     title: 'OpenSkydive',
     show: false,
     autoHideMenuBar: true,
@@ -21,6 +21,8 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   })
+  // Keep the assistant out of its own screenshots (WDA_EXCLUDEFROMCAPTURE on Windows 10 2004+).
+  win.setContentProtection(true)
   win.once('ready-to-show', () => win.show())
 
   // Never navigate the app window or open new windows; send http(s) links to the real browser.
