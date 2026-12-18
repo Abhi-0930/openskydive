@@ -1,14 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fakeClient } from '../../test/fakeClient'
 import { TaskPanel } from './TaskPanel'
 
 
-const requestAttention = vi.fn()
-beforeEach(() => {
-  requestAttention.mockClear()
-  window.openskydive = { getConnectionInfo: vi.fn(), requestAttention }
-})
 
 function ready() {
   const f = fakeClient()
@@ -56,7 +51,7 @@ describe('TaskPanel', () => {
       reason: 'Calculator opens',
       window: 'Calculator',
     })
-    expect(requestAttention).toHaveBeenCalledOnce()
+    expect(window.openskydive.requestAttention).toHaveBeenCalledOnce()
     const card = screen.getByRole('alertdialog', { name: 'Confirm action' })
     expect(card).toHaveTextContent('open_application {"name":"calculator"}')
     expect(card).toHaveTextContent('Expected: Calculator opens')
