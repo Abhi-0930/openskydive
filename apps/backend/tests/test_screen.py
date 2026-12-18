@@ -19,7 +19,7 @@ def msg(type_: str, payload: dict[str, Any] | None = None, id_: str = "m1") -> d
 
 def grant(ws: WebSocketTestSession, allowed: bool = True) -> None:
     ws.send_json(msg("permission.set", {"screen_capture": allowed}))
-    assert ws.receive_json()["payload"] == {"screen_capture": allowed}
+    assert ws.receive_json()["payload"] == {"screen_capture": allowed, "automation": False}
 
 
 def test_capture_downscales_and_encodes_jpeg() -> None:
@@ -84,7 +84,7 @@ def test_permission_is_app_wide_and_survives_reconnect(client: TestClient) -> No
     with client.websocket_connect("/ws") as ws:
         ws.send_json(hello())
         ws.receive_json()
-        assert ws.receive_json()["payload"] == {"screen_capture": True}
+        assert ws.receive_json()["payload"] == {"screen_capture": True, "automation": False}
 
 
 def test_stream_sends_frames_and_revoke_stops_it(client: TestClient) -> None:
@@ -100,6 +100,6 @@ def test_stream_sends_frames_and_revoke_stops_it(client: TestClient) -> None:
         # Frames already in flight may arrive before the state change; nothing after it.
         while (m := ws.receive_json())["type"] == "screen.frame":
             pass
-        assert m["payload"] == {"screen_capture": False}
+        assert m["payload"] == {"screen_capture": False, "automation": False}
         ws.send_json(msg("ping", id_="after"))
         assert ws.receive_json()["type"] == "pong"
