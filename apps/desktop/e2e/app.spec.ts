@@ -4,7 +4,9 @@ const tab = (window: Page, name: string) => window.getByRole('tab', { name }).cl
 
 // Requires `npm run build` first (npm run test:e2e does both).
 test('app launches, starts the backend, connects, and stops the backend on quit', async () => {
-  const app = await electron.launch({ args: ['.'] })
+  // E2E_EXECUTABLE=release/win-unpacked/OpenSkydive.exe tests the packaged app instead of the dev build.
+  const executablePath = process.env['E2E_EXECUTABLE']
+  const app = await electron.launch(executablePath ? { executablePath } : { args: ['.'] })
   let port: number | null = null
   app.process().stdout?.on('data', (chunk: Buffer) => {
     const m = /healthy on port (\d+)/.exec(chunk.toString())
