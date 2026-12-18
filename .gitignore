@@ -25,3 +25,6 @@ Thumbs.db
 .DS_Store
 .vscode/
 .idea/
+
+# Downloaded models (speech etc.)
+apps/backend/data/
