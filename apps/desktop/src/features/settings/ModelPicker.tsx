@@ -36,7 +36,7 @@ export function ModelPicker({ client, disabled = false }: { client: BackendClien
           </option>
           {visionModels.map((m) => (
             <option key={m.name} value={m.name}>
-              {m.name} ({(m.size_bytes / 1e9).toFixed(1)} GB{m.vision === null ? ', vision unknown' : ''})
+              {m.name} ({m.cloud ? 'cloud · Anthropic' : `${(m.size_bytes / 1e9).toFixed(1)} GB`}{m.vision === null ? ', vision unknown' : ''})
             </option>
           ))}
         </select>
