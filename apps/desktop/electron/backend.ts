@@ -121,6 +121,20 @@ export class BackendProcess {
     }, 1000)
   }
 
+  /** Emergency stop for automation, independent of the renderer (used by the global shortcut). */
+  async stopAutomation(): Promise<void> {
+    if (!this.port) return
+    try {
+      const res = await fetch(`http://127.0.0.1:${this.port}/automation/stop`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.token}` },
+      })
+      this.log(`[backend] emergency stop: HTTP ${res.status}`)
+    } catch (err) {
+      this.log(`[backend] emergency stop failed: ${String(err)}`)
+    }
+  }
+
   /** Ask the backend to exit (stdin EOF), then force-kill the tree if it lingers. */
   async stop(graceMs = 3000): Promise<void> {
     this.stopping = true
