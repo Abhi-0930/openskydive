@@ -108,6 +108,23 @@ class ScreenStreamStart(_Envelope):
     payload: StreamOptions
 
 
+class ScreenWatchStartPayload(_Model):
+    monitor: int = Field(default=1, ge=0)
+    interval_ms: int = Field(default=1000, ge=250, le=10000)
+
+
+class ScreenWatchStart(_Envelope):
+    """Event-driven perception: report screen changes without sending images or calling a model."""
+
+    type: Literal["screen.watch.start"] = "screen.watch.start"
+    payload: ScreenWatchStartPayload
+
+
+class ScreenWatchStop(_Envelope):
+    type: Literal["screen.watch.stop"] = "screen.watch.stop"
+    payload: EmptyPayload = EmptyPayload()
+
+
 class ScreenStreamStop(_Envelope):
     type: Literal["screen.stream.stop"] = "screen.stream.stop"
     payload: EmptyPayload = EmptyPayload()
@@ -256,6 +273,28 @@ class ScreenFramePayload(_Model):
 class ScreenFrame(_Envelope):
     type: Literal["screen.frame"] = "screen.frame"
     payload: ScreenFramePayload
+
+
+class ScreenChangedPayload(_Model):
+    active_window: str | None
+    window_changed: bool
+    change: float = Field(description="Mean grey-level difference vs the last report (0-255)")
+    captured_at: int = Field(description="Unix epoch milliseconds")
+
+
+class ScreenChanged(_Envelope):
+    type: Literal["screen.changed"] = "screen.changed"
+    payload: ScreenChangedPayload
+
+
+class TaskThinkingPayload(_Model):
+    task_id: str
+    chars: int = Field(description="Characters of the model's reply generated so far")
+
+
+class TaskThinking(_Envelope):
+    type: Literal["task.thinking"] = "task.thinking"
+    payload: TaskThinkingPayload
 
 
 class ModelsPayload(_Model):
@@ -458,6 +497,8 @@ ClientMessage = Annotated[
     | ScreenCapture
     | ScreenStreamStart
     | ScreenStreamStop
+    | ScreenWatchStart
+    | ScreenWatchStop
     | ModelsList
     | ModelSelect
     | VisionAsk
@@ -489,7 +530,9 @@ ServerMessage = Annotated[
     | TaskConfirm
     | VoiceDevices
     | VoiceState
-    | VoiceTranscript,
+    | VoiceTranscript
+    | ScreenChanged
+    | TaskThinking,
     Field(discriminator="type"),
 ]
 
