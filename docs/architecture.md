@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–8) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–9) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -410,6 +410,48 @@ history, and preferences must persist. shadcn/ui is **not** used: the UI needs a
 controls, which native elements with Tailwind cover accessibly, without Radix, cva and a code
 generator.
 
+## Packaging (Phase 9)
+
+**Standalone backend.** `apps/backend/openskydive-backend.spec` (PyInstaller, one folder) bundles
+Python and every dependency into `openskydive-backend.exe`, about 470 MB:
+
+- `collect_all` brings in packages that load code or data dynamically: uvicorn's protocols,
+  CTranslate2 and ONNX Runtime DLLs, Piper's espeak-ng data, faster-whisper's voice-activity
+  model, Playwright's Node driver, pywinauto, comtypes, and PortAudio.
+- No browser is bundled: Playwright drives the installed Edge.
+- comtypes generates its COM wrappers into a temp cache when frozen, so the read-only install
+  folder isn't a problem.
+
+**App.** electron-builder packs the renderer, main and preload bundles with the backend under
+`resources/backend`, and produces a per-user NSIS installer (about 265 MB). When packaged,
+Electron starts `resources/backend/openskydive-backend.exe` instead of `uv run`. Logs and speech
+models go to `%APPDATA%\OpenSkydive` (`app.getPath('userData')`), because the install folder may be
+read-only.
+
+**Models at runtime.** Nothing large is bundled:
+
+- The whisper and Piper models download on first use (Piper through `piper_tts.download_voices`,
+  Whisper through faster-whisper's `download_root`).
+- Ollama models are pulled by the user and chosen in Settings.
+
+**Self-check.** `openskydive-backend.exe --self-check` exercises screen capture, UI Automation, Edge
+through Playwright, speech synthesis, speech recognition (transcribing its own synthesized
+speech), and Ollama. It exits non-zero if a required check fails.
+
+- **Tested here:** the frozen build passed every check starting from an empty model folder,
+  including the first-run downloads (about 28 s).
+- **CI:** the release workflow runs the same self-check.
+
+**Verified on this machine:** the full end-to-end test ran against the packaged
+`win-unpacked/OpenSkydive.exe`, and the installer was built.
+
+**Not yet verified:**
+
+- **The installer itself:** it hasn't been run.
+- **Windows 10:** untested.
+- **The release workflow:** hasn't run on GitHub Actions yet.
+- **Code signing:** the installer is unsigned, so SmartScreen will warn.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -465,6 +507,8 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| pyinstaller (Phase 9, dev only) | Builds the standalone backend so users need neither Python nor uv. |
+| electron-builder (Phase 9, dev only) | Packages the app and builds the NSIS installer. |
 | zustand (Phase 8) | Shared UI store for preferences (persisted) and session history (memory only). |
 | sounddevice (Phase 6) | Microphone capture and playback (PortAudio, bundled in the Windows wheel). |
 | faster-whisper (Phase 6) | Local speech-to-text (CTranslate2, int8 on CPU) with built-in voice activity detection. |
