@@ -20,6 +20,8 @@ from app.schemas.messages import (
     TaskStart,
     TaskStep,
     TaskStepPayload,
+    TaskThinking,
+    TaskThinkingPayload,
 )
 
 log = logging.getLogger(__name__)
@@ -66,6 +68,8 @@ class TaskSession:
             emit_progress=lambda text: self._progress(task.id, "running", text),
             permitted=self._missing_permission,
             confirm_mode=self._state.settings.agent_confirm,
+            emit_thinking=lambda chars: self._thinking(task.id, chars),
+            image_width=self._state.settings.agent_image_width,
         )
         log.info("Task %s started (max %d steps)", task.id, task.max_steps)
         outcome: TaskOutcome
@@ -115,6 +119,9 @@ class TaskSession:
     def close(self) -> None:
         if self._task:
             self._task.cancel()
+
+    async def _thinking(self, task_id: str, chars: int) -> None:
+        await self._send(TaskThinking(payload=TaskThinkingPayload(task_id=task_id, chars=chars)))
 
     async def _step(self, task_id: str, step: AgentStep) -> None:
         await self._send(TaskStep(payload=TaskStepPayload(task_id=task_id, step=step)))
