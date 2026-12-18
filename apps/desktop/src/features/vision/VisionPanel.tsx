@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import type { VisionAnswerPayload } from '../../services/ws/messages.gen'
+import { useApp } from '../../stores/app'
 import { useLatest } from '../connection/useLatest'
+import { ModelPicker } from '../settings/ModelPicker'
 
 /** Pick a vision model and ask questions about the current screen. Mounted only while connected. */
 export function VisionPanel({ client }: { client: BackendClient }) {
@@ -12,10 +14,6 @@ export function VisionPanel({ client }: { client: BackendClient }) {
   const [streamed, setStreamed] = useState('')
   const [answer, setAnswer] = useState<VisionAnswerPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    client.send({ ...envelope('models.list'), payload: {} })
-  }, [client])
 
   useEffect(
     () =>
@@ -41,49 +39,21 @@ export function VisionPanel({ client }: { client: BackendClient }) {
     e.preventDefault()
     const msg = { ...envelope('vision.ask'), payload: { question: question.trim(), monitor: 1, max_width: 1024 } }
     if (!client.send(msg)) return
+    useApp.getState().say('user', msg.payload.question)
     setPending(msg.id)
     setStreamed('')
     setAnswer(null)
     setError(null)
   }
   const cancel = () => pending && client.send({ ...envelope('task.cancel'), payload: { task_id: pending } })
-  const select = (name: string) => {
-    setError(null)
-    client.send({ ...envelope('model.select'), payload: { name } })
-  }
 
-  const visionModels = models?.models.filter((m) => m.vision !== false) ?? []
+
   const canAsk = allowed && !!models?.selected && !pending && question.trim().length > 0
 
   return (
     <section aria-label="Ask about the screen" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      {models && !models.available && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
-          Ollama is not running ({models.error}). Install it from ollama.com, pull a vision model, then{' '}
-          <button type="button" className="underline" onClick={() => client.send({ ...envelope('models.list'), payload: {} })}>
-            retry
-          </button>
-          .
-        </p>
-      )}
-      <label className="flex items-center gap-2 text-sm">
-        Model
-        <select
-          value={models?.selected ?? ''}
-          onChange={(e) => select(e.target.value)}
-          disabled={!models?.available || !!pending}
-          className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
-        >
-          <option value="" disabled>
-            {visionModels.length ? 'Choose a vision model' : 'No vision models installed'}
-          </option>
-          {visionModels.map((m) => (
-            <option key={m.name} value={m.name}>
-              {m.name} ({(m.size_bytes / 1e9).toFixed(1)} GB{m.vision === null ? ', vision unknown' : ''})
-            </option>
-          ))}
-        </select>
-      </label>
+      <h2 className="text-sm font-medium">Ask about the screen</h2>
+      <ModelPicker client={client} disabled={!!pending} />
 
       <form onSubmit={ask} className="flex gap-2">
         <input
