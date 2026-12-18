@@ -1,26 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { BackendClient, ServerMessage } from '../../services/ws/client'
+import { fakeClient } from '../../test/fakeClient'
 import { VoiceBar } from './VoiceBar'
 
-function fakeClient() {
-  const sent: { type: string; id: string; payload: Record<string, unknown> }[] = []
-  const listeners = new Set<(m: ServerMessage) => void>()
-  const latest = new Map<string, ServerMessage>()
-  const client = {
-    send: (m: (typeof sent)[number]) => (sent.push(m), true),
-    onMessage: (l: (m: ServerMessage) => void) => (listeners.add(l), () => listeners.delete(l)),
-    last: (type: string) => latest.get(type),
-  }
-  const push = (type: string, payload: object) =>
-    act(() => {
-      const m = { type, id: 'x', ts: 0, payload } as ServerMessage
-      latest.set(type, m)
-      listeners.forEach((l) => l(m))
-    })
-  const types = () => sent.map((m) => m.type)
-  return { client: client as unknown as BackendClient, sent, push, types }
-}
 
 describe('VoiceBar', () => {
   it('lists microphones and records only while held', () => {
