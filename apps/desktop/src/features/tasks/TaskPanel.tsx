@@ -5,6 +5,9 @@ import { useLatest } from '../connection/useLatest'
 
 type Outcome = { status: string; message: string }
 
+// Said while a task runs, these interrupt it (the rest of the transcript is ignored).
+const STOP_WORDS = /^\s*(stop|cancel|abort)\b/i
+
 /** Give the agent a task, watch each step, and approve or decline risky actions. */
 export function TaskPanel({ client }: { client: BackendClient }) {
   const permissions = useLatest(client, 'permission.state')?.payload
@@ -16,6 +19,7 @@ export function TaskPanel({ client }: { client: BackendClient }) {
   const [confirm, setConfirm] = useState<TaskConfirmPayload | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [voiceStarts, setVoiceStarts] = useState(true)
+  const [thinkingChars, setThinkingChars] = useState(0)
 
   const missing = !permissions?.screen_capture
     ? 'Allow screen capture first'
@@ -35,12 +39,20 @@ export function TaskPanel({ client }: { client: BackendClient }) {
           setConfirm(msg.payload)
           window.openskydive.requestAttention()
         } else if (msg.type === 'task.progress' && msg.payload.task_id === taskId) {
-          if (msg.payload.status === 'running') setProgress(msg.payload.message)
+          if (msg.payload.status === 'running') {
+            setProgress(msg.payload.message)
+            setThinkingChars(0)
+          }
           else {
             setOutcome({ status: msg.payload.status, message: msg.payload.message })
             setTaskId(null)
             setConfirm(null)
           }
+        } else if (msg.type === 'task.thinking' && msg.payload.task_id === taskId) {
+          setThinkingChars(msg.payload.chars)
+        } else if (msg.type === 'voice.transcript' && taskId) {
+          if (STOP_WORDS.test(msg.payload.text)) client.send({ ...envelope('task.cancel'), payload: { task_id: taskId } })
+          else setProgress('A task is running — say “stop” to cancel it.')
         } else if (msg.type === 'voice.transcript' && msg.payload.text && !taskId) {
           setInstruction(msg.payload.text)
           if (voiceStarts && !missing) start(undefined, msg.payload.text)
@@ -121,7 +133,12 @@ export function TaskPanel({ client }: { client: BackendClient }) {
         </div>
       )}
 
-      {taskId && !confirm && <p className="text-sm text-zinc-500">{progress}</p>}
+      {taskId && !confirm && (
+        <p className="text-sm text-zinc-500">
+          {progress}
+          {thinkingChars > 0 && ` (${thinkingChars} characters so far)`}
+        </p>
+      )}
       {steps.length > 0 && (
         <ol aria-label="Task steps" className="flex flex-col gap-1 text-sm">
           {steps.map((s) => (
