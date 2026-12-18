@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.android.actions import PhoneAction
 from app.automation.actions import (
     ActionRecord,
     BrowserClick,
@@ -72,6 +73,14 @@ class AgentStep(_Model):
     actions: list[ActionRecord]
     confirmed: bool | None = Field(description="null when no confirmation was needed")
     model_ms: int
+
+
+class PhoneDecision(AgentDecision):
+    """Same shape; only the phone's action allowlist is offered."""
+
+    actions: list[PhoneAction] = Field(  # type: ignore[assignment]  # narrowed on purpose
+        max_length=3, description="Next 0-3 actions"
+    )
 
 
 TaskOutcome = Literal["succeeded", "failed", "cancelled"]
