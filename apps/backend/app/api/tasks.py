@@ -6,7 +6,10 @@ from typing import Any
 from uuid import uuid4
 
 from app.agent.loop import Agent, Task
-from app.agent.models import AgentAction, AgentStep, TaskOutcome
+from app.agent.models import AgentStep, TaskOutcome
+from app.agent.targets import DesktopTarget, PhoneTarget, Target
+from app.android.adb import AdbError
+from app.api.phone import ready_phone
 from app.api.screen import ScreenSession, Send
 from app.schemas.messages import (
     ErrorCode,
@@ -37,7 +40,9 @@ class TaskSession:
         self._task_id: str | None = None
         self._pending: dict[str, asyncio.Future[bool]] = {}
 
-    def _missing_permission(self) -> str | None:
+    def _missing_permission(self, device: str = "desktop") -> str | None:
+        if device != "desktop":
+            return None if self._state.phone_allowed else "Phone control is not allowed"
         if not self._screen.allowed:
             return "Screen capture is not allowed"
         if not self._state.automation_allowed:
@@ -47,7 +52,7 @@ class TaskSession:
     async def start(self, msg: TaskStart) -> None:
         if self._task and not self._task.done():
             await self._error("busy", "A task is already running", msg.id)
-        elif reason := self._missing_permission():
+        elif reason := self._missing_permission(msg.payload.device):
             await self._error("permission_denied", reason, msg.id)
         elif not self._state.vision_model:
             await self._error("model_unsupported", "Select a vision model first", msg.id)
@@ -57,21 +62,32 @@ class TaskSession:
             self._task_id = msg.id
             self._task = asyncio.create_task(self._run(msg))
 
+    async def _target(self, device: str) -> Target:
+        if device == "desktop":
+            return DesktopTarget(self._state.executor, self._state.settings.agent_image_width)
+        name, executor = await ready_phone(self._state, device)
+        return PhoneTarget(executor, name)
+
     async def _run(self, msg: TaskStart) -> None:
         task = Task(msg.id, msg.payload.instruction, msg.payload.max_steps)
+        device = msg.payload.device
+        try:
+            target = await self._target(device)
+        except AdbError as e:
+            await self._progress(task.id, "failed", str(e))
+            return
         agent = Agent(
             self._state.models,
             self._state.vision_model,
-            self._state.executor,
+            target,
             confirm=lambda actions, reason, window: self._confirm(task.id, actions, reason, window),
             emit_step=lambda step: self._step(task.id, step),
             emit_progress=lambda text: self._progress(task.id, "running", text),
-            permitted=self._missing_permission,
+            permitted=lambda: self._missing_permission(device),
             confirm_mode=self._state.settings.agent_confirm,
             emit_thinking=lambda chars: self._thinking(task.id, chars),
-            image_width=self._state.settings.agent_image_width,
         )
-        log.info("Task %s started (max %d steps)", task.id, task.max_steps)
+        log.info("Task %s started on %s (max %d steps)", task.id, device, task.max_steps)
         outcome: TaskOutcome
         async with self._state.automation_lock:
             try:
@@ -87,13 +103,17 @@ class TaskSession:
         await self._progress(task.id, outcome, message)
 
     async def _confirm(
-        self, task_id: str, actions: list[AgentAction], reason: str, window: str | None
+        self, task_id: str, actions: list[Any], reason: str, window: str | None
     ) -> bool:
         request_id = uuid4().hex
         fut: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         self._pending[request_id] = fut
         payload = TaskConfirmPayload(
-            task_id=task_id, request_id=request_id, actions=actions, reason=reason, window=window
+            task_id=task_id,
+            request_id=request_id,
+            actions=[a.model_dump() for a in actions],
+            reason=reason,
+            window=window,
         )
         await self._send(TaskConfirm(payload=payload))
         try:
