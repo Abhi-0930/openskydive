@@ -1,12 +1,14 @@
 import { ConnectionStatus } from './features/connection/ConnectionStatus'
 import { useBackendConnection } from './features/connection/useBackendConnection'
+import { ScreenPanel } from './features/screen/ScreenPanel'
 
 export function App() {
-  const state = useBackendConnection()
+  const { state, client } = useBackendConnection()
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">OpenSkydive</h1>
       <ConnectionStatus state={state} />
+      {client && state.status === 'connected' && <ScreenPanel client={client} />}
     </main>
   )
 }
