@@ -8,8 +8,12 @@ export interface BackendInfo {
 }
 
 export interface BackendOptions {
-  /** Directory containing the backend's pyproject.toml. */
+  /** Executable and arguments: `uv run ...` in development, the bundled exe when packaged. */
+  command: string
+  args: string[]
   cwd: string
+  /** Extra environment, e.g. where logs and downloaded models go. */
+  env?: Record<string, string>
   /** Max time to wait for /health on first start (first run may sync Python deps). */
   startTimeoutMs?: number
   log?: (line: string) => void
@@ -33,7 +37,7 @@ export function findFreePort(): Promise<number> {
 
 async function waitForHealth(port: number, timeoutMs: number, child: ChildProcess): Promise<void> {
   // pid is undefined when spawn itself failed (e.g. uv not on PATH); no exit event will come.
-  if (child.pid === undefined) throw new Error('Could not start the backend: is uv installed and on PATH?')
+  if (child.pid === undefined) throw new Error('Could not start the backend (in development: is uv installed and on PATH?)')
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`Backend exited with code ${child.exitCode}`)
@@ -84,10 +88,11 @@ export class BackendProcess {
   }
 
   private async launch(timeoutMs: number): Promise<void> {
-    const child = spawn('uv', ['run', '--frozen', 'python', '-m', 'app.main'], {
+    const child = spawn(this.opts.command, this.opts.args, {
       cwd: this.opts.cwd,
       env: {
         ...process.env,
+        ...this.opts.env,
         OPENSKYDIVE_PORT: String(this.port),
         OPENSKYDIVE_AUTH_TOKEN: this.token,
         OPENSKYDIVE_EXIT_ON_STDIN_EOF: '1',
