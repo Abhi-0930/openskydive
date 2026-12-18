@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import type { AgentStep, TaskConfirmPayload } from '../../services/ws/messages.gen'
+import { useApp } from '../../stores/app'
 import { useLatest } from '../connection/useLatest'
 
 type Outcome = { status: string; message: string }
@@ -18,7 +19,8 @@ export function TaskPanel({ client }: { client: BackendClient }) {
   const [steps, setSteps] = useState<AgentStep[]>([])
   const [confirm, setConfirm] = useState<TaskConfirmPayload | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const [voiceStarts, setVoiceStarts] = useState(true)
+  const voiceStarts = useApp((s) => s.prefs.voiceStartsTasks)
+  const setPref = useApp((s) => s.setPref)
   const [thinkingChars, setThinkingChars] = useState(0)
 
   const missing = !permissions?.screen_capture
@@ -69,6 +71,7 @@ export function TaskPanel({ client }: { client: BackendClient }) {
     e?.preventDefault()
     const msg = { ...envelope('task.start'), payload: { instruction: text.trim(), max_steps: 12 } }
     if (!client.send(msg)) return
+    useApp.getState().say('user', msg.payload.instruction)
     setTaskId(msg.id)
     setSteps([])
     setOutcome(null)
@@ -84,6 +87,7 @@ export function TaskPanel({ client }: { client: BackendClient }) {
 
   return (
     <section aria-label="Agent task" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <h2 className="text-sm font-medium">Do a task</h2>
       <form onSubmit={start} className="flex gap-2">
         <input
           aria-label="Task"
@@ -105,7 +109,7 @@ export function TaskPanel({ client }: { client: BackendClient }) {
       </form>
 
       <label className="flex items-center gap-1 text-xs text-zinc-500">
-        <input type="checkbox" checked={voiceStarts} onChange={(e) => setVoiceStarts(e.target.checked)} />
+        <input type="checkbox" checked={voiceStarts} onChange={(e) => setPref('voiceStartsTasks', e.target.checked)} />
         Start tasks from voice (risky actions still ask first)
       </label>
 
