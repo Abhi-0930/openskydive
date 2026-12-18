@@ -14,7 +14,9 @@ const PHONE_PHRASE = /^\s*on (my )?(phone|mobile)\b/i
 /** Give the agent a task, watch each step, and approve or decline risky actions. */
 export function TaskPanel({ client }: { client: BackendClient }) {
   const permissions = useLatest(client, 'permission.state')?.payload
-  const model = useLatest(client, 'models')?.payload.selected
+  const modelsPayload = useLatest(client, 'models')?.payload
+  const model = modelsPayload?.selected
+  const isCloud = !!modelsPayload?.models.find((m) => m.name === model)?.cloud
   const [instruction, setInstruction] = useState('')
   const [taskId, setTaskId] = useState<string | null>(null)
   const [progress, setProgress] = useState('')
@@ -35,7 +37,8 @@ export function TaskPanel({ client }: { client: BackendClient }) {
     if (dev !== 'desktop' && !permissions?.phone) return 'Allow phone control first'
     if (dev === 'desktop' && !permissions?.screen_capture) return 'Allow screen capture first'
     if (dev === 'desktop' && !permissions?.automation) return 'Allow computer control first'
-    return model ? null : 'Choose a vision model first'
+    if (!model) return 'Choose a vision model first'
+    return isCloud && !permissions?.cloud ? 'Allow sending screenshots to the cloud model in Settings first' : null
   }
   const missing = missingFor(device)
 
@@ -184,6 +187,12 @@ export function TaskPanel({ client }: { client: BackendClient }) {
                 <span className={s.previous_step_succeeded ? 'text-emerald-600' : 'text-red-600'}>
                   {' '}
                   · previous step {s.previous_step_succeeded ? 'verified' : 'did not work'}
+                </span>
+              )}
+              {s.text_verified !== null && (
+                <span className={s.text_verified ? 'text-emerald-600' : 'text-red-600'}>
+                  {' '}
+                  · result {s.text_verified ? 'seen on screen' : 'not on screen'}
                 </span>
               )}{' '}
               · {(s.model_ms / 1000).toFixed(0)} s
