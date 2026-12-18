@@ -4,8 +4,9 @@
  * Schema-export root only: groups both directions so TS gets named unions.
  */
 export interface Protocol {
-  client: Hello | Ping | TaskCancel
-  server: Welcome | Pong | ServerError | TaskProgress
+  client:
+    Hello | Ping | TaskCancel | PermissionSet | MonitorsList | ScreenCapture | ScreenStreamStart | ScreenStreamStop
+  server: Welcome | Pong | ServerError | TaskProgress | PermissionState | Monitors | ScreenFrame
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -46,6 +47,73 @@ export interface TaskCancel {
 export interface TaskCancelPayload {
   task_id: string
 }
+export interface PermissionSet {
+  id: string
+  payload: PermissionSetPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'permission.set'
+}
+export interface PermissionSetPayload {
+  screen_capture: boolean
+}
+export interface MonitorsList {
+  id: string
+  payload: EmptyPayload1
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'monitors.list'
+}
+export interface EmptyPayload1 {}
+export interface ScreenCapture {
+  id: string
+  payload: CaptureOptions
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.capture'
+}
+export interface CaptureOptions {
+  max_width: number
+  /**
+   * 0 = all monitors, 1.. = one display
+   */
+  monitor: number
+  quality: number
+}
+export interface ScreenStreamStart {
+  id: string
+  payload: StreamOptions
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.stream.start'
+}
+export interface StreamOptions {
+  interval_ms: number
+  max_width: number
+  /**
+   * 0 = all monitors, 1.. = one display
+   */
+  monitor: number
+  quality: number
+}
+export interface ScreenStreamStop {
+  id: string
+  payload: EmptyPayload2
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.stream.stop'
+}
+export interface EmptyPayload2 {}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -89,6 +157,9 @@ export interface ErrorPayload {
     | 'already_authenticated'
     | 'unknown_task'
     | 'protocol_mismatch'
+    | 'permission_denied'
+    | 'invalid_monitor'
+    | 'capture_failed'
   message: string
   reply_to: string | null
 }
@@ -105,4 +176,75 @@ export interface TaskProgressPayload {
   message: string
   status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   task_id: string
+}
+/**
+ * Sent after welcome and after every permission.set.
+ */
+export interface PermissionState {
+  id: string
+  payload: PermissionStatePayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'permission.state'
+}
+export interface PermissionStatePayload {
+  screen_capture: boolean
+}
+export interface Monitors {
+  id: string
+  payload: MonitorsPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'monitors'
+}
+export interface MonitorsPayload {
+  monitors: Monitor[]
+}
+export interface Monitor {
+  height: number
+  index: number
+  left: number
+  top: number
+  width: number
+}
+export interface ScreenFrame {
+  id: string
+  payload: ScreenFramePayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.frame'
+}
+export interface ScreenFramePayload {
+  active_window: ActiveWindow | null
+  /**
+   * Unix epoch milliseconds
+   */
+  captured_at: number
+  /**
+   * Base64-encoded image
+   */
+  data: string
+  height: number
+  mime: 'image/jpeg'
+  monitor: Monitor
+  /**
+   * screen.capture id; null for streams
+   */
+  reply_to: string | null
+  width: number
+}
+export interface ActiveWindow {
+  height: number
+  left: number
+  process_id: number
+  process_name: string
+  title: string
+  top: number
+  width: number
 }
