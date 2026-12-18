@@ -4,6 +4,7 @@ import type { Monitor, ScreenFramePayload } from '../../services/ws/messages.gen
 
 const MAX_WIDTH = 1280
 const INTERVALS = [1000, 2000, 5000]
+const CAPTURE_ERRORS: string[] = ['permission_denied', 'invalid_monitor', 'capture_failed']
 
 /** Screen-capture permission, one-shot capture, live preview. Mounted only while connected. */
 export function ScreenPanel({ client }: { client: BackendClient }) {
@@ -24,7 +25,7 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
       else if (msg.type === 'screen.frame') {
         setFrame(msg.payload)
         setError(null)
-      } else if (msg.type === 'error' && msg.payload.code !== 'unknown_task') {
+      } else if (msg.type === 'error' && CAPTURE_ERRORS.includes(msg.payload.code)) {
         setError(msg.payload.message)
         setLive(false) // the backend ends a stream on any capture error
       }
