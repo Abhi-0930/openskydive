@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ActiveWindow:
+    handle: int
     title: str
     process_id: int
     process_name: str
@@ -57,6 +58,7 @@ def get_active_window() -> ActiveWindow | None:
             kernel32.CloseHandle(handle)
 
     return ActiveWindow(
+        int(hwnd),
         title.value,
         pid.value,
         name,
