@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 from app import __version__
 from app.api import automation, permissions
 from app.api.screen import ScreenSession
+from app.api.tasks import TaskSession
 from app.api.vision import VisionSession
 from app.config import Settings
 from app.schemas.messages import (
@@ -33,6 +34,8 @@ from app.schemas.messages import (
     ScreenStreamStop,
     ServerError,
     TaskCancel,
+    TaskConfirmReply,
+    TaskStart,
     VisionAsk,
     Welcome,
     WelcomePayload,
@@ -113,13 +116,14 @@ async def _handle(
     screen: ScreenSession,
     vision: VisionSession,
     auto: automation.AutomationSession,
+    tasks: TaskSession,
     msg: ClientMessage,
 ) -> None:
     if isinstance(msg, Ping):
         await send(Pong(payload=PongPayload(ping_id=msg.id)))
     elif isinstance(msg, TaskCancel):
-        # Only vision questions are cancellable until the Phase 5 task engine exists.
-        if not await vision.cancel(msg.payload.task_id):
+        # Agent tasks and vision questions share task.cancel (ids are message ids, so unique).
+        if not tasks.cancel(msg.payload.task_id) and not await vision.cancel(msg.payload.task_id):
             await send(_error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
     elif isinstance(msg, Hello):
         await send(_error("already_authenticated", "Session already authenticated", msg.id))
@@ -149,6 +153,10 @@ async def _handle(
         await vision.ask(msg)
     elif isinstance(msg, ActionRun):
         await auto.run_batch(msg)
+    elif isinstance(msg, TaskStart):
+        await tasks.start(msg)
+    elif isinstance(msg, TaskConfirmReply):
+        await tasks.reply(msg)
     elif isinstance(msg, AutomationStop):
         await automation.emergency_stop(screen.app_state)
 
@@ -194,6 +202,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
     screen = ScreenSession(send, ws.app.state)
     vision = VisionSession(send, ws.app.state, screen)
     auto = automation.AutomationSession(send, ws.app.state, screen)
+    tasks = TaskSession(send, ws.app.state, screen)
     ws.app.state.sessions.add(send)
     await send(permissions.permission_state(ws.app.state))
     try:
@@ -203,11 +212,12 @@ async def ws_endpoint(ws: WebSocket) -> None:
             except ValidationError as e:
                 await send(_error("invalid_message", _describe(e)))
                 continue
-            await _handle(send, screen, vision, auto, msg)
+            await _handle(send, screen, vision, auto, tasks, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
         screen.stop_stream()
         vision.close()
         auto.close()
+        tasks.close()
         ws.app.state.sessions.discard(send)
