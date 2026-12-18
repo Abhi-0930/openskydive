@@ -97,6 +97,22 @@ describe('TaskPanel', () => {
     expect(screen.getByRole('button', { name: 'Start task' })).toBeEnabled()
   })
 
+  it('starts a task from a voice transcript, or only fills the box when turned off', () => {
+    const { client, sent, push } = fakeClient()
+    render(<TaskPanel client={client} />)
+    push('permission.state', { screen_capture: true, automation: true })
+    push('models', { available: true, error: null, models: [], selected: 'vlm:3b' })
+    push('voice.transcript', { text: 'Open Calculator', language: 'en', audio_ms: 1, transcribe_ms: 1, truncated: false })
+    expect(sent.at(-1)).toMatchObject({ type: 'task.start', payload: { instruction: 'Open Calculator' } })
+    push('task.progress', { task_id: sent.at(-1)!.id, status: 'cancelled', message: 'Cancelled.' })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Start tasks from voice/ }))
+    const count = sent.length
+    push('voice.transcript', { text: 'Open Paint', language: 'en', audio_ms: 1, transcribe_ms: 1, truncated: false })
+    expect(sent.length).toBe(count)
+    expect(screen.getByRole('textbox', { name: 'Task' })).toHaveValue('Open Paint')
+  })
+
   it('cancels a running task', () => {
     const { sent, taskId } = ready()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel task' }))
