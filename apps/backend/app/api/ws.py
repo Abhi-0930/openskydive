@@ -2,12 +2,14 @@ import asyncio
 import hmac
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
 
 from app import __version__
+from app.api.screen import ScreenSession
 from app.config import Settings
 from app.schemas.messages import (
     PROTOCOL_VERSION,
@@ -15,9 +17,14 @@ from app.schemas.messages import (
     ErrorCode,
     ErrorPayload,
     Hello,
+    MonitorsList,
+    PermissionSet,
     Ping,
     Pong,
     PongPayload,
+    ScreenCapture,
+    ScreenStreamStart,
+    ScreenStreamStop,
     ServerError,
     TaskCancel,
     Welcome,
@@ -86,14 +93,29 @@ async def _handshake(ws: WebSocket, settings: Settings) -> None:
         )
 
 
-async def _handle(ws: WebSocket, msg: ClientMessage) -> None:
+async def _handle(
+    send: Callable[[BaseModel], Awaitable[None]], screen: ScreenSession, msg: ClientMessage
+) -> None:
     if isinstance(msg, Ping):
-        await _send(ws, Pong(payload=PongPayload(ping_id=msg.id)))
+        await send(Pong(payload=PongPayload(ping_id=msg.id)))
     elif isinstance(msg, TaskCancel):
         # No task engine yet (Phase 5); report honestly instead of pretending to cancel.
-        await _send(ws, _error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
+        await send(_error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
     elif isinstance(msg, Hello):
-        await _send(ws, _error("already_authenticated", "Session already authenticated", msg.id))
+        await send(_error("already_authenticated", "Session already authenticated", msg.id))
+    elif isinstance(msg, PermissionSet):
+        await screen.set_permission(msg.payload.screen_capture)
+    elif isinstance(msg, MonitorsList):
+        await screen.send_monitors()
+    elif isinstance(msg, ScreenCapture):
+        await screen.capture_once(msg.payload, msg.id)
+    elif isinstance(msg, ScreenStreamStart):
+        if screen.allowed:
+            screen.start_stream(msg.payload)
+        else:
+            await send(_error("permission_denied", "Screen capture is not allowed", msg.id))
+    elif isinstance(msg, ScreenStreamStop):
+        screen.stop_stream()
 
 
 @router.websocket("/ws")
@@ -128,14 +150,24 @@ async def ws_endpoint(ws: WebSocket) -> None:
             )
         ),
     )
+    lock = asyncio.Lock()  # streams send from a background task; never interleave frames
+
+    async def send(msg: BaseModel) -> None:
+        async with lock:
+            await _send(ws, msg)
+
+    screen = ScreenSession(send, ws.app.state)
+    await screen.send_permission_state()
     try:
         while True:
             try:
                 msg = await _receive(ws)
             except ValidationError as e:
                 # Report only the error count; message content may be private.
-                await _send(ws, _error("invalid_message", f"{e.error_count()} validation errors"))
+                await send(_error("invalid_message", f"{e.error_count()} validation errors"))
                 continue
-            await _handle(ws, msg)
+            await _handle(send, screen, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
+    finally:
+        screen.stop_stream()
