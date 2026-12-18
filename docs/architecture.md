@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–7) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–8) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -366,6 +366,50 @@ microphone.
   kept by the client) instead of each keeping its own copy. The tests share one fake client
   (`src/test/fakeClient.ts`) instead of four copies.
 
+## Desktop experience (Phase 8)
+
+**Window.** One frameless window with its own draggable title bar. It has two modes:
+
+- **Expanded:** resizable, with tabs.
+  - **Assistant:** conversation, push-to-talk, the task box and the question box.
+  - **Activity:** the session timeline.
+  - **Settings:** permissions, model, voice, shortcuts, connection.
+  - **Tools:** the screen and action developer panels.
+- **Compact:** a 440×148 bar that stays on top of other apps. It shows the current task or the last
+  reply, with Hold to talk and Stop. Stop cancels the task and triggers the emergency stop.
+
+How the window behaves:
+
+- **Close and minimize:** the close button hides the window to the **system tray**. The tray menu
+  has Show, Emergency stop and Quit. Only Quit ends the app, and with it the backend.
+- **Single instance:** launching a second copy just shows the first.
+- **Fixed title:** the window title is fixed at "OpenSkydive", because the backend's own-window
+  guard relies on it.
+
+**Views stay mounted.** Hidden tabs and the expanded view are hidden, not unmounted, so a running
+task keeps its state while you look elsewhere. Panels mount only once the connection is up,
+because they request their data (models, microphones, monitors) when they mount. A
+`task.confirm` always expands the window and switches to Assistant, so an approval never waits
+unseen inside the compact bar.
+
+**State** (`src/stores/app.ts`, Zustand) holds:
+
+- **Preferences:** speak replies, start tasks from voice, microphone, window mode. These are
+  persisted in localStorage.
+- **Conversation and activity:** fed by one app-level subscriber that maps server events to
+  entries. These are kept **in memory only**, because they can contain text from the screen.
+  Each is capped at 200 entries.
+- **The current task's status.**
+
+Server state that already arrives over the WebSocket (permissions, models, voice state) is read
+with `useLatest`, not copied into the store. Spoken replies come from one app-level hook, so
+nothing is read out twice.
+
+**Libraries.** Zustand (about 1 KB) because the compact and expanded views share preferences and
+history, and preferences must persist. shadcn/ui is **not** used: the UI needs about four simple
+controls, which native elements with Tailwind cover accessibly, without Radix, cva and a code
+generator.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -421,6 +465,7 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| zustand (Phase 8) | Shared UI store for preferences (persisted) and session history (memory only). |
 | sounddevice (Phase 6) | Microphone capture and playback (PortAudio, bundled in the Windows wheel). |
 | faster-whisper (Phase 6) | Local speech-to-text (CTranslate2, int8 on CPU) with built-in voice activity detection. |
 | piper-tts (Phase 6) | Local text-to-speech (ONNX Runtime; bundles espeak-ng). |
