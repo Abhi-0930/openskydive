@@ -7,14 +7,13 @@ whether the screen changed at all. Everything is bounded: steps, consecutive fai
 
 import asyncio
 import base64
-import io
 import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image
 from pydantic import ValidationError
 
 from app.agent.models import AgentAction, AgentDecision, AgentStep, TaskOutcome
@@ -37,13 +36,14 @@ from app.automation.desktop import OWN_WINDOW_TITLE
 from app.automation.executor import Executor
 from app.models.base import ModelError, ModelProvider
 from app.perception.capture import Monitor, capture
+from app.perception.watch import changed as screen_changed
+from app.perception.watch import thumbnail_of, wait_until_settled
 from app.perception.windows import get_active_window
 
 log = logging.getLogger(__name__)
 
 MAX_CONSECUTIVE_FAILURES = 3
 DECISION_TIMEOUT_S = 300.0  # per model call; CPU decisions normally take 60-100 s
-CHANGE_THRESHOLD = 2.0  # mean grey-level difference (0-255) on a 64x40 thumbnail
 DECISION_SCHEMA = AgentDecision.model_json_schema(mode="serialization")
 ConfirmMode = Literal["risky", "all"]
 
@@ -104,11 +104,17 @@ class Agent:
         permitted: Callable[[], str | None],
         confirm_mode: ConfirmMode = "risky",
         observe: Callable[[], Awaitable[Observation]] | None = None,
+        settle: Callable[[], Awaitable[object]] | None = None,
+        emit_thinking: Callable[[int], Awaitable[None]] | None = None,
+        image_width: int = 1024,
     ) -> None:
         self._provider, self._model, self._executor = provider, model, executor
         self._confirm, self._emit_step, self._progress = confirm, emit_step, emit_progress
         self._permitted, self._confirm_mode = permitted, confirm_mode
         self._observe = observe or self.observe
+        self._settle = settle or wait_until_settled
+        self._thinking = emit_thinking
+        self._image_width = image_width
         self.decision_timeout_s = DECISION_TIMEOUT_S
 
     async def run(self, task: Task) -> tuple[TaskOutcome, str]:
@@ -118,8 +124,13 @@ class Agent:
             if reason := self._stopped():
                 return "cancelled", reason
             await self._progress(f"Step {index}: looking at the screen")
+            if previous is not None:
+                # Look once the UI has finished reacting, not mid-animation or mid-launch.
+                await self._settle()
             obs = await self._observe()
-            changed = None if previous is None else _changed(previous.thumbnail, obs.thumbnail)
+            changed = (
+                None if previous is None else screen_changed(previous.thumbnail, obs.thumbnail)
+            )
             await self._progress(f"Step {index}: thinking")
             t0 = time.monotonic()
             try:
@@ -224,8 +235,15 @@ class Agent:
 
     async def _generate(self, messages: list[dict[str, Any]]) -> str:
         async def collect() -> str:
-            stream = self._provider.chat_stream(self._model, messages, DECISION_SCHEMA)
-            return "".join([t async for t in stream])
+            parts: list[str] = []
+            chars, last_report = 0, time.monotonic()
+            async for text in self._provider.chat_stream(self._model, messages, DECISION_SCHEMA):
+                parts.append(text)
+                chars += len(text)
+                if self._thinking and time.monotonic() - last_report > 0.5:  # throttled
+                    last_report = time.monotonic()
+                    await self._thinking(chars)
+            return "".join(parts)
 
         try:
             return await asyncio.wait_for(collect(), self.decision_timeout_s)
@@ -260,7 +278,7 @@ class Agent:
         return step
 
     async def observe(self) -> Observation:
-        frame = await asyncio.to_thread(capture, 1, 1024, 70)
+        frame = await asyncio.to_thread(capture, 1, self._image_width, 70)
         window = await asyncio.to_thread(get_active_window)
         title = window.title if window else None
         windows = await self._executor.run(ListWindows(), "observe")
@@ -276,17 +294,9 @@ class Agent:
             active_window=title,
             windows=titles,
             elements=elements,
-            thumbnail=_thumbnail(frame.jpeg),
+            thumbnail=thumbnail_of(frame.jpeg),
             active_handle=window.handle if window and title != OWN_WINDOW_TITLE else None,
         )
-
-
-def _thumbnail(jpeg: bytes) -> Image.Image:
-    return Image.open(io.BytesIO(jpeg)).convert("L").resize((64, 40))
-
-
-def _changed(a: Image.Image, b: Image.Image) -> bool:
-    return bool(ImageStat.Stat(ImageChops.difference(a, b)).mean[0] > CHANGE_THRESHOLD)
 
 
 def _prompt(task: Task, index: int, obs: Observation, changed: bool | None) -> str:
