@@ -22,6 +22,10 @@ class ModelError(Exception):
 class ModelProvider(Protocol):
     async def list_models(self) -> list[ModelInfo]: ...
 
+    async def load(self, model: str) -> None:
+        """Load the model ahead of the first request (avoids paying load time on first use)."""
+        ...
+
     def chat_stream(
         self,
         model: str,
