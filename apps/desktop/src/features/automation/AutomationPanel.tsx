@@ -51,7 +51,7 @@ export function AutomationPanel({ client }: { client: BackendClient }) {
   )
 
   const setPermission = (automation: boolean) =>
-    client.send({ ...envelope('permission.set'), payload: { screen_capture: null, automation, phone: null } })
+    client.send({ ...envelope('permission.set'), payload: { screen_capture: null, automation, phone: null, cloud: null } })
   const stop = () => client.send({ ...envelope('automation.stop'), payload: {} })
   const run = () => {
     let actions: Actions
