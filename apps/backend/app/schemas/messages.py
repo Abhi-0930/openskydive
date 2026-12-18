@@ -180,6 +180,44 @@ class TaskConfirmReply(_Envelope):
     payload: TaskConfirmReplyPayload
 
 
+class VoiceDevicesList(_Envelope):
+    type: Literal["voice.devices.list"] = "voice.devices.list"
+    payload: EmptyPayload = EmptyPayload()
+
+
+class VoiceListenStartPayload(_Model):
+    device: int | None = Field(default=None, description="Input device index; null = default")
+
+
+class VoiceListenStart(_Envelope):
+    """Push-to-talk pressed: start recording (and stop any speech playing)."""
+
+    type: Literal["voice.listen.start"] = "voice.listen.start"
+    payload: VoiceListenStartPayload
+
+
+class VoiceListenStop(_Envelope):
+    """Push-to-talk released: stop recording and transcribe."""
+
+    type: Literal["voice.listen.stop"] = "voice.listen.stop"
+    payload: EmptyPayload = EmptyPayload()
+
+
+class VoiceSpeakPayload(_Model):
+    text: str = Field(min_length=1, max_length=2000)
+    device: int | None = None
+
+
+class VoiceSpeak(_Envelope):
+    type: Literal["voice.speak"] = "voice.speak"
+    payload: VoiceSpeakPayload
+
+
+class VoiceStopSpeaking(_Envelope):
+    type: Literal["voice.stop_speaking"] = "voice.stop_speaking"
+    payload: EmptyPayload = EmptyPayload()
+
+
 # --- server -> client -------------------------------------------------------------------------
 
 
@@ -276,6 +314,46 @@ class ActionResult(_Envelope):
     payload: ActionResultPayload
 
 
+class AudioDevice(_Model):
+    index: int
+    name: str
+
+
+class VoiceDevicesPayload(_Model):
+    inputs: list[AudioDevice]
+    outputs: list[AudioDevice]
+    default_input: int | None
+    default_output: int | None
+
+
+class VoiceDevices(_Envelope):
+    type: Literal["voice.devices"] = "voice.devices"
+    payload: VoiceDevicesPayload
+
+
+class VoiceStatePayload(_Model):
+    listening: bool
+    speaking: bool
+
+
+class VoiceState(_Envelope):
+    type: Literal["voice.state"] = "voice.state"
+    payload: VoiceStatePayload
+
+
+class VoiceTranscriptPayload(_Model):
+    text: str
+    language: str
+    audio_ms: int
+    transcribe_ms: int
+    truncated: bool = Field(description="Recording hit the 30 s limit")
+
+
+class VoiceTranscript(_Envelope):
+    type: Literal["voice.transcript"] = "voice.transcript"
+    payload: VoiceTranscriptPayload
+
+
 class TaskStepPayload(_Model):
     task_id: str
     step: AgentStep
@@ -345,6 +423,7 @@ ErrorCode = Literal[
     "model_unsupported",
     "model_error",
     "busy",
+    "voice_error",
 ]
 
 
@@ -385,7 +464,12 @@ ClientMessage = Annotated[
     | ActionRun
     | AutomationStop
     | TaskStart
-    | TaskConfirmReply,
+    | TaskConfirmReply
+    | VoiceDevicesList
+    | VoiceListenStart
+    | VoiceListenStop
+    | VoiceSpeak
+    | VoiceStopSpeaking,
     Field(discriminator="type"),
 ]
 ServerMessage = Annotated[
@@ -402,7 +486,10 @@ ServerMessage = Annotated[
     | ActionResult
     | ActionDone
     | TaskStep
-    | TaskConfirm,
+    | TaskConfirm
+    | VoiceDevices
+    | VoiceState
+    | VoiceTranscript,
     Field(discriminator="type"),
 ]
 
