@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.models.base import ModelInfo
 from app.perception.capture import Monitor
 from app.perception.windows import ActiveWindow
 
@@ -107,6 +108,33 @@ class ScreenStreamStop(_Envelope):
     payload: EmptyPayload = EmptyPayload()
 
 
+class ModelsList(_Envelope):
+    type: Literal["models.list"] = "models.list"
+    payload: EmptyPayload = EmptyPayload()
+
+
+class ModelSelectPayload(_Model):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class ModelSelect(_Envelope):
+    type: Literal["model.select"] = "model.select"
+    payload: ModelSelectPayload
+
+
+class VisionAskPayload(_Model):
+    question: str = Field(min_length=1, max_length=2000)
+    monitor: int = Field(default=1, ge=0)
+    max_width: int = Field(default=1024, ge=320, le=2048)
+
+
+class VisionAsk(_Envelope):
+    """Capture the screen and ask the selected model about it. Cancel with task.cancel(id)."""
+
+    type: Literal["vision.ask"] = "vision.ask"
+    payload: VisionAskPayload
+
+
 # --- server -> client -------------------------------------------------------------------------
 
 
@@ -146,6 +174,52 @@ class ScreenFrame(_Envelope):
     payload: ScreenFramePayload
 
 
+class ModelsPayload(_Model):
+    available: bool = Field(description="False when Ollama is not reachable")
+    error: str | None = None
+    models: list[ModelInfo]
+    selected: str | None
+
+
+class Models(_Envelope):
+    """Reply to models.list and model.select."""
+
+    type: Literal["models"] = "models"
+    payload: ModelsPayload
+
+
+class VisionDeltaPayload(_Model):
+    request_id: str
+    text: str
+
+
+class VisionDelta(_Envelope):
+    """Raw model output as it streams (JSON text); the parsed result follows in vision.answer."""
+
+    type: Literal["vision.delta"] = "vision.delta"
+    payload: VisionDeltaPayload
+
+
+class VisionResult(_Model):
+    """What the model is asked to return (also used as its JSON output schema)."""
+
+    answer: str
+    observations: list[str]
+
+
+class VisionAnswerPayload(VisionResult):
+    request_id: str
+    model: str
+    duration_ms: int
+    image_width: int
+    image_height: int
+
+
+class VisionAnswer(_Envelope):
+    type: Literal["vision.answer"] = "vision.answer"
+    payload: VisionAnswerPayload
+
+
 class WelcomePayload(_Model):
     server_version: str
     protocol_version: int
@@ -176,6 +250,10 @@ ErrorCode = Literal[
     "permission_denied",
     "invalid_monitor",
     "capture_failed",
+    "model_unavailable",
+    "model_unsupported",
+    "model_error",
+    "busy",
 ]
 
 
@@ -209,11 +287,23 @@ ClientMessage = Annotated[
     | MonitorsList
     | ScreenCapture
     | ScreenStreamStart
-    | ScreenStreamStop,
+    | ScreenStreamStop
+    | ModelsList
+    | ModelSelect
+    | VisionAsk,
     Field(discriminator="type"),
 ]
 ServerMessage = Annotated[
-    Welcome | Pong | ServerError | TaskProgress | PermissionState | Monitors | ScreenFrame,
+    Welcome
+    | Pong
+    | ServerError
+    | TaskProgress
+    | PermissionState
+    | Monitors
+    | ScreenFrame
+    | Models
+    | VisionDelta
+    | VisionAnswer,
     Field(discriminator="type"),
 ]
 
