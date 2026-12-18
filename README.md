@@ -4,7 +4,8 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 5 (agent).** Give OpenSkydive a task in plain words. It looks at the screen,
+> **Status: Phase 6 (voice).** Hold **Hold to talk** and say a task, or type it.
+> Speech is recognised and spoken locally (faster-whisper, Piper). Give OpenSkydive a task in plain words. It looks at the screen,
 > plans, asks before doing anything risky, acts with allowlisted mouse, keyboard, UI Automation
 > and browser actions, and checks the screen after every step. It stops on its own after repeated
 > failures or a step limit. Everything runs locally (Ollama). No voice yet.
@@ -30,6 +31,15 @@ a model that accepts images. On a laptop without a GPU, use a small one:
 
 ```powershell
 ollama pull qwen2.5vl:3b
+```
+
+**For voice (optional):** download the speech models (about 200 MB) into `apps/backend/data/voice`:
+
+```powershell
+uv run --directory apps/backend python -m piper.download_voices en_US-lessac-medium --data-dir data/voice/piper
+```
+```powershell
+uv run --directory apps/backend python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8', download_root='data/voice/whisper')"
 ```
 
 Pick it under **Model** in the app. The app only lists models that Ollama reports as
@@ -137,7 +147,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 3. **Vision model**: model abstraction, Ollama, capability checks, streaming screen Q&A. ✅
 4. **Computer control**: mouse, keyboard, UI Automation, browser automation, action validation, emergency stop. ✅
 5. **Agent orchestration**: task sessions, planning, confirmation, observation, verification, bounded retries, cancellation. ✅
-6. Voice: push-to-talk, faster-whisper, Piper.
+6. **Voice**: push-to-talk, microphone selection, faster-whisper, Piper, spoken replies, interruption. ✅
 7. Real-time: event-driven perception, streaming, interruption.
 8. Desktop experience: floating assistant, tray, settings, history, permissions.
 9. Packaging: Windows installer, release workflow.
