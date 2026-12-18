@@ -1,8 +1,324 @@
 {
   "$defs": {
+    "ActionDone": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ActionDonePayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "action.done",
+          "default": "action.done",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ActionDone",
+      "type": "object"
+    },
+    "ActionDonePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "batch_id": {
+          "title": "Batch Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "stopped"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "batch_id",
+        "status"
+      ],
+      "title": "ActionDonePayload",
+      "type": "object"
+    },
+    "ActionRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result"
+        },
+        "risk": {
+          "enum": [
+            "read",
+            "input",
+            "launch"
+          ],
+          "title": "Risk",
+          "type": "string"
+        },
+        "started_at": {
+          "description": "Unix epoch milliseconds",
+          "title": "Started At",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "stopped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "risk",
+        "status",
+        "started_at",
+        "duration_ms",
+        "result",
+        "error"
+      ],
+      "title": "ActionRecord",
+      "type": "object"
+    },
+    "ActionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ActionResultPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "action.result",
+          "default": "action.result",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ActionResult",
+      "type": "object"
+    },
+    "ActionResultPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "batch_id": {
+          "title": "Batch Id",
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/$defs/ActionRecord"
+        }
+      },
+      "required": [
+        "batch_id",
+        "record"
+      ],
+      "title": "ActionResultPayload",
+      "type": "object"
+    },
+    "ActionRun": {
+      "additionalProperties": false,
+      "description": "Run actions in order; stops at the first one that does not succeed.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ActionRunPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "action.run",
+          "default": "action.run",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ActionRun",
+      "type": "object"
+    },
+    "ActionRunPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "browser_click": "#/$defs/BrowserClick",
+                "browser_navigate": "#/$defs/BrowserNavigate",
+                "browser_type": "#/$defs/BrowserType",
+                "capture_screen": "#/$defs/CaptureScreen",
+                "click": "#/$defs/Click",
+                "double_click": "#/$defs/DoubleClick",
+                "focus_window": "#/$defs/FocusWindow",
+                "get_active_window": "#/$defs/GetActiveWindow",
+                "hotkey": "#/$defs/Hotkey",
+                "inspect_ui_elements": "#/$defs/InspectUiElements",
+                "list_windows": "#/$defs/ListWindows",
+                "move_mouse": "#/$defs/MoveMouse",
+                "open_application": "#/$defs/OpenApplication",
+                "press_key": "#/$defs/PressKey",
+                "scroll": "#/$defs/Scroll",
+                "type_text": "#/$defs/TypeText",
+                "wait": "#/$defs/Wait"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/CaptureScreen"
+              },
+              {
+                "$ref": "#/$defs/GetActiveWindow"
+              },
+              {
+                "$ref": "#/$defs/ListWindows"
+              },
+              {
+                "$ref": "#/$defs/InspectUiElements"
+              },
+              {
+                "$ref": "#/$defs/FocusWindow"
+              },
+              {
+                "$ref": "#/$defs/Click"
+              },
+              {
+                "$ref": "#/$defs/DoubleClick"
+              },
+              {
+                "$ref": "#/$defs/MoveMouse"
+              },
+              {
+                "$ref": "#/$defs/Scroll"
+              },
+              {
+                "$ref": "#/$defs/TypeText"
+              },
+              {
+                "$ref": "#/$defs/PressKey"
+              },
+              {
+                "$ref": "#/$defs/Hotkey"
+              },
+              {
+                "$ref": "#/$defs/Wait"
+              },
+              {
+                "$ref": "#/$defs/OpenApplication"
+              },
+              {
+                "$ref": "#/$defs/BrowserNavigate"
+              },
+              {
+                "$ref": "#/$defs/BrowserClick"
+              },
+              {
+                "$ref": "#/$defs/BrowserType"
+              }
+            ]
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "title": "Actions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "actions"
+      ],
+      "title": "ActionRunPayload",
+      "type": "object"
+    },
     "ActiveWindow": {
       "additionalProperties": false,
       "properties": {
+        "handle": {
+          "title": "Handle",
+          "type": "integer"
+        },
         "height": {
           "title": "Height",
           "type": "integer"
@@ -33,6 +349,7 @@
         }
       },
       "required": [
+        "handle",
         "title",
         "process_id",
         "process_name",
@@ -42,6 +359,122 @@
         "height"
       ],
       "title": "ActiveWindow",
+      "type": "object"
+    },
+    "AutomationStop": {
+      "additionalProperties": false,
+      "description": "Emergency stop: abort running actions and revoke the automation permission.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "automation.stop",
+          "default": "automation.stop",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "AutomationStop",
+      "type": "object"
+    },
+    "BrowserClick": {
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "description": "Playwright selector",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Selector",
+          "type": "string"
+        },
+        "type": {
+          "const": "browser_click",
+          "default": "browser_click",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "selector"
+      ],
+      "title": "BrowserClick",
+      "type": "object"
+    },
+    "BrowserNavigate": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "browser_navigate",
+          "default": "browser_navigate",
+          "title": "Type",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2000,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "url"
+      ],
+      "title": "BrowserNavigate",
+      "type": "object"
+    },
+    "BrowserType": {
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Selector",
+          "type": "string"
+        },
+        "submit": {
+          "default": false,
+          "title": "Submit",
+          "type": "boolean"
+        },
+        "text": {
+          "maxLength": 5000,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "browser_type",
+          "default": "browser_type",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "selector",
+        "text",
+        "submit"
+      ],
+      "title": "BrowserType",
       "type": "object"
     },
     "CaptureOptions": {
@@ -75,6 +508,120 @@
         "quality"
       ],
       "title": "CaptureOptions",
+      "type": "object"
+    },
+    "CaptureScreen": {
+      "additionalProperties": false,
+      "properties": {
+        "max_width": {
+          "default": 1280,
+          "maximum": 3840,
+          "minimum": 320,
+          "title": "Max Width",
+          "type": "integer"
+        },
+        "monitor": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Monitor",
+          "type": "integer"
+        },
+        "type": {
+          "const": "capture_screen",
+          "default": "capture_screen",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "monitor",
+        "max_width"
+      ],
+      "title": "CaptureScreen",
+      "type": "object"
+    },
+    "Click": {
+      "additionalProperties": false,
+      "properties": {
+        "button": {
+          "default": "left",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ],
+          "title": "Button",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "$ref": "#/$defs/ElementTarget"
+            }
+          ],
+          "title": "Target"
+        },
+        "type": {
+          "const": "click",
+          "default": "click",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "button"
+      ],
+      "title": "Click",
+      "type": "object"
+    },
+    "DoubleClick": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "$ref": "#/$defs/ElementTarget"
+            }
+          ],
+          "title": "Target"
+        },
+        "type": {
+          "const": "double_click",
+          "default": "double_click",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "title": "DoubleClick",
+      "type": "object"
+    },
+    "ElementTarget": {
+      "additionalProperties": false,
+      "description": "An element from this session's latest inspect_ui_elements result.",
+      "properties": {
+        "element_id": {
+          "minimum": 0,
+          "title": "Element Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "element_id"
+      ],
+      "title": "ElementTarget",
       "type": "object"
     },
     "EmptyPayload": {
@@ -128,6 +675,66 @@
         "reply_to"
       ],
       "title": "ErrorPayload",
+      "type": "object"
+    },
+    "FocusWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "title_contains": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title Contains"
+        },
+        "type": {
+          "const": "focus_window",
+          "default": "focus_window",
+          "title": "Type",
+          "type": "string"
+        },
+        "window_handle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Handle"
+        }
+      },
+      "required": [
+        "type",
+        "window_handle",
+        "title_contains"
+      ],
+      "title": "FocusWindow",
+      "type": "object"
+    },
+    "GetActiveWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "get_active_window",
+          "default": "get_active_window",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "GetActiveWindow",
       "type": "object"
     },
     "Hello": {
@@ -188,6 +795,95 @@
         "client"
       ],
       "title": "HelloPayload",
+      "type": "object"
+    },
+    "Hotkey": {
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "description": "e.g. [\"ctrl\", \"s\"]",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 2,
+          "title": "Keys",
+          "type": "array"
+        },
+        "type": {
+          "const": "hotkey",
+          "default": "hotkey",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "keys"
+      ],
+      "title": "Hotkey",
+      "type": "object"
+    },
+    "InspectUiElements": {
+      "additionalProperties": false,
+      "properties": {
+        "max_depth": {
+          "default": 12,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Depth",
+          "type": "integer"
+        },
+        "max_elements": {
+          "default": 150,
+          "maximum": 500,
+          "minimum": 1,
+          "title": "Max Elements",
+          "type": "integer"
+        },
+        "type": {
+          "const": "inspect_ui_elements",
+          "default": "inspect_ui_elements",
+          "title": "Type",
+          "type": "string"
+        },
+        "window_handle": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default: foreground window",
+          "title": "Window Handle"
+        }
+      },
+      "required": [
+        "type",
+        "window_handle",
+        "max_elements",
+        "max_depth"
+      ],
+      "title": "InspectUiElements",
+      "type": "object"
+    },
+    "ListWindows": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "list_windows",
+          "default": "list_windows",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "ListWindows",
       "type": "object"
     },
     "ModelInfo": {
@@ -528,6 +1224,64 @@
       "title": "MonitorsPayload",
       "type": "object"
     },
+    "MoveMouse": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "move_mouse",
+          "default": "move_mouse",
+          "title": "Type",
+          "type": "string"
+        },
+        "x": {
+          "maximum": 32767,
+          "minimum": -32768,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 32767,
+          "minimum": -32768,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "x",
+        "y"
+      ],
+      "title": "MoveMouse",
+      "type": "object"
+    },
+    "OpenApplication": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "notepad",
+            "calculator",
+            "paint",
+            "explorer",
+            "edge"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "const": "open_application",
+          "default": "open_application",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "name"
+      ],
+      "title": "OpenApplication",
+      "type": "object"
+    },
     "PermissionSet": {
       "additionalProperties": false,
       "properties": {
@@ -563,14 +1317,36 @@
     },
     "PermissionSetPayload": {
       "additionalProperties": false,
+      "description": "Fields left null are unchanged.",
       "properties": {
+        "automation": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Automation"
+        },
         "screen_capture": {
-          "title": "Screen Capture",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Screen Capture"
         }
       },
       "required": [
-        "screen_capture"
+        "screen_capture",
+        "automation"
       ],
       "title": "PermissionSetPayload",
       "type": "object"
@@ -612,13 +1388,18 @@
     "PermissionStatePayload": {
       "additionalProperties": false,
       "properties": {
+        "automation": {
+          "title": "Automation",
+          "type": "boolean"
+        },
         "screen_capture": {
           "title": "Screen Capture",
           "type": "boolean"
         }
       },
       "required": [
-        "screen_capture"
+        "screen_capture",
+        "automation"
       ],
       "title": "PermissionStatePayload",
       "type": "object"
@@ -655,6 +1436,29 @@
         "payload"
       ],
       "title": "Ping",
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "maximum": 32767,
+          "minimum": -32768,
+          "title": "X",
+          "type": "integer"
+        },
+        "y": {
+          "maximum": 32767,
+          "minimum": -32768,
+          "title": "Y",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Point",
       "type": "object"
     },
     "Pong": {
@@ -702,6 +1506,64 @@
         "ping_id"
       ],
       "title": "PongPayload",
+      "type": "object"
+    },
+    "PressKey": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "enter",
+            "tab",
+            "esc",
+            "backspace",
+            "delete",
+            "space",
+            "insert",
+            "up",
+            "down",
+            "left",
+            "right",
+            "home",
+            "end",
+            "pageup",
+            "pagedown",
+            "f1",
+            "f2",
+            "f3",
+            "f4",
+            "f5",
+            "f6",
+            "f7",
+            "f8",
+            "f9",
+            "f10",
+            "f11",
+            "f12"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "presses": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Presses",
+          "type": "integer"
+        },
+        "type": {
+          "const": "press_key",
+          "default": "press_key",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "presses"
+      ],
+      "title": "PressKey",
       "type": "object"
     },
     "ScreenCapture": {
@@ -904,6 +1766,43 @@
       "title": "ScreenStreamStop",
       "type": "object"
     },
+    "Scroll": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "Wheel notches; positive scrolls up",
+          "maximum": 20,
+          "minimum": -20,
+          "title": "Amount",
+          "type": "integer"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default: current cursor position"
+        },
+        "type": {
+          "const": "scroll",
+          "default": "scroll",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "amount"
+      ],
+      "title": "Scroll",
+      "type": "object"
+    },
     "ServerError": {
       "additionalProperties": false,
       "properties": {
@@ -1090,6 +1989,29 @@
         "message"
       ],
       "title": "TaskProgressPayload",
+      "type": "object"
+    },
+    "TypeText": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "type_text",
+          "default": "type_text",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "TypeText",
       "type": "object"
     },
     "VisionAnswer": {
@@ -1290,6 +2212,29 @@
       "title": "VisionDeltaPayload",
       "type": "object"
     },
+    "Wait": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "maximum": 30,
+          "minimum": 0.05,
+          "title": "Seconds",
+          "type": "number"
+        },
+        "type": {
+          "const": "wait",
+          "default": "wait",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "seconds"
+      ],
+      "title": "Wait",
+      "type": "object"
+    },
     "Welcome": {
       "additionalProperties": false,
       "properties": {
@@ -1354,6 +2299,8 @@
     "client": {
       "discriminator": {
         "mapping": {
+          "action.run": "#/$defs/ActionRun",
+          "automation.stop": "#/$defs/AutomationStop",
           "hello": "#/$defs/Hello",
           "model.select": "#/$defs/ModelSelect",
           "models.list": "#/$defs/ModelsList",
@@ -1401,6 +2348,12 @@
         },
         {
           "$ref": "#/$defs/VisionAsk"
+        },
+        {
+          "$ref": "#/$defs/ActionRun"
+        },
+        {
+          "$ref": "#/$defs/AutomationStop"
         }
       ],
       "title": "Client"
@@ -1408,6 +2361,8 @@
     "server": {
       "discriminator": {
         "mapping": {
+          "action.done": "#/$defs/ActionDone",
+          "action.result": "#/$defs/ActionResult",
           "error": "#/$defs/ServerError",
           "models": "#/$defs/Models",
           "monitors": "#/$defs/Monitors",
@@ -1451,6 +2406,12 @@
         },
         {
           "$ref": "#/$defs/VisionAnswer"
+        },
+        {
+          "$ref": "#/$defs/ActionResult"
+        },
+        {
+          "$ref": "#/$defs/ActionDone"
         }
       ],
       "title": "Server"
