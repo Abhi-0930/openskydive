@@ -9,6 +9,7 @@ from app.agent.loop import Agent, Task
 from app.agent.models import AgentStep, TaskOutcome
 from app.agent.targets import DesktopTarget, PhoneTarget, Target
 from app.android.adb import AdbError
+from app.api.permissions import CLOUD_CONSENT, cloud_blocked
 from app.api.phone import ready_phone
 from app.api.screen import ScreenSession, Send
 from app.schemas.messages import (
@@ -41,6 +42,8 @@ class TaskSession:
         self._pending: dict[str, asyncio.Future[bool]] = {}
 
     def _missing_permission(self, device: str = "desktop") -> str | None:
+        if cloud_blocked(self._state):  # also stops a running task if consent is withdrawn
+            return CLOUD_CONSENT
         if device != "desktop":
             return None if self._state.phone_allowed else "Phone control is not allowed"
         if not self._screen.allowed:
@@ -62,17 +65,17 @@ class TaskSession:
             self._task_id = msg.id
             self._task = asyncio.create_task(self._run(msg))
 
-    async def _target(self, device: str) -> Target:
+    async def _target(self, device: str, instruction: str) -> Target:
         if device == "desktop":
             return DesktopTarget(self._state.executor, self._state.settings.agent_image_width)
         name, executor = await ready_phone(self._state, device)
-        return PhoneTarget(executor, name)
+        return PhoneTarget(executor, name, instruction)
 
     async def _run(self, msg: TaskStart) -> None:
         task = Task(msg.id, msg.payload.instruction, msg.payload.max_steps)
         device = msg.payload.device
         try:
-            target = await self._target(device)
+            target = await self._target(device, msg.payload.instruction)
         except AdbError as e:
             await self._progress(task.id, "failed", str(e))
             return
