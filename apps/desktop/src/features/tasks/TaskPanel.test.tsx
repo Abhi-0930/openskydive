@@ -1,25 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BackendClient, ServerMessage } from '../../services/ws/client'
+import { fakeClient } from '../../test/fakeClient'
 import { TaskPanel } from './TaskPanel'
 
-function fakeClient() {
-  const sent: { type: string; id: string; payload: Record<string, unknown> }[] = []
-  const listeners = new Set<(m: ServerMessage) => void>()
-  const latest = new Map<string, ServerMessage>()
-  const client = {
-    send: (m: (typeof sent)[number]) => (sent.push(m), true),
-    onMessage: (l: (m: ServerMessage) => void) => (listeners.add(l), () => listeners.delete(l)),
-    last: (type: string) => latest.get(type),
-  }
-  const push = (type: string, payload: object) =>
-    act(() => {
-      const m = { type, id: 'x', ts: 0, payload } as ServerMessage
-      latest.set(type, m)
-      listeners.forEach((l) => l(m))
-    })
-  return { client: client as unknown as BackendClient, sent, push }
-}
 
 const requestAttention = vi.fn()
 beforeEach(() => {
@@ -111,6 +94,23 @@ describe('TaskPanel', () => {
     push('voice.transcript', { text: 'Open Paint', language: 'en', audio_ms: 1, transcribe_ms: 1, truncated: false })
     expect(sent.length).toBe(count)
     expect(screen.getByRole('textbox', { name: 'Task' })).toHaveValue('Open Paint')
+  })
+
+  it('shows thinking progress while the model generates', () => {
+    const { push, taskId } = ready()
+    push('task.progress', { task_id: taskId, status: 'running', message: 'Step 1: thinking' })
+    push('task.thinking', { task_id: taskId, chars: 240 })
+    expect(screen.getByText('Step 1: thinking (240 characters so far)')).toBeInTheDocument()
+  })
+
+  it('saying "stop" cancels the running task; other speech does not start another', () => {
+    const { sent, push, taskId } = ready()
+    const count = sent.length
+    push('voice.transcript', { text: 'open paint', language: 'en', audio_ms: 1, transcribe_ms: 1, truncated: false })
+    expect(sent.length).toBe(count)
+    expect(screen.getByText(/say “stop” to cancel/)).toBeInTheDocument()
+    push('voice.transcript', { text: 'Stop.', language: 'en', audio_ms: 1, transcribe_ms: 1, truncated: false })
+    expect(sent.at(-1)).toMatchObject({ type: 'task.cancel', payload: { task_id: taskId } })
   })
 
   it('cancels a running task', () => {
