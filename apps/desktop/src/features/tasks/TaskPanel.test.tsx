@@ -1,0 +1,105 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BackendClient, ServerMessage } from '../../services/ws/client'
+import { TaskPanel } from './TaskPanel'
+
+function fakeClient() {
+  const sent: { type: string; id: string; payload: Record<string, unknown> }[] = []
+  const listeners = new Set<(m: ServerMessage) => void>()
+  const latest = new Map<string, ServerMessage>()
+  const client = {
+    send: (m: (typeof sent)[number]) => (sent.push(m), true),
+    onMessage: (l: (m: ServerMessage) => void) => (listeners.add(l), () => listeners.delete(l)),
+    last: (type: string) => latest.get(type),
+  }
+  const push = (type: string, payload: object) =>
+    act(() => {
+      const m = { type, id: 'x', ts: 0, payload } as ServerMessage
+      latest.set(type, m)
+      listeners.forEach((l) => l(m))
+    })
+  return { client: client as unknown as BackendClient, sent, push }
+}
+
+const requestAttention = vi.fn()
+beforeEach(() => {
+  requestAttention.mockClear()
+  window.openskydive = { getConnectionInfo: vi.fn(), requestAttention }
+})
+
+function ready() {
+  const f = fakeClient()
+  render(<TaskPanel client={f.client} />)
+  f.push('permission.state', { screen_capture: true, automation: true })
+  f.push('models', { available: true, error: null, models: [], selected: 'vlm:3b' })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Open Calculator' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
+  return { ...f, taskId: f.sent.at(-1)!.id }
+}
+
+const step = {
+  index: 1,
+  active_window: 'Calculator',
+  screen_changed: null,
+  previous_step_succeeded: null,
+  verification_note: '',
+  plan: [],
+  expectation: 'Calculator is open',
+  actions: [
+    { id: 'a', type: 'open_application', risk: 'launch', status: 'succeeded', started_at: 0, duration_ms: 5, result: null, error: null },
+  ],
+  confirmed: true,
+  model_ms: 61000,
+}
+
+describe('TaskPanel', () => {
+  it('explains what is missing before a task can start', () => {
+    const { client, push } = fakeClient()
+    render(<TaskPanel client={client} />)
+    expect(screen.getByPlaceholderText('Allow screen capture first')).toBeInTheDocument()
+    push('permission.state', { screen_capture: true, automation: false })
+    expect(screen.getByPlaceholderText('Allow computer control first')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start task' })).toBeDisabled()
+  })
+
+  it('starts a task, asks for confirmation, and sends the answer', () => {
+    const { sent, push, taskId } = ready()
+    expect(sent.at(-1)).toMatchObject({ type: 'task.start', payload: { instruction: 'Open Calculator' } })
+
+    push('task.confirm', {
+      task_id: taskId,
+      request_id: 'r1',
+      actions: [{ type: 'open_application', name: 'calculator' }],
+      reason: 'Calculator opens',
+      window: 'Calculator',
+    })
+    expect(requestAttention).toHaveBeenCalledOnce()
+    const card = screen.getByRole('alertdialog', { name: 'Confirm action' })
+    expect(card).toHaveTextContent('open_application {"name":"calculator"}')
+    expect(card).toHaveTextContent('Expected: Calculator opens')
+    expect(card).toHaveTextContent('act in Calculator')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(sent.at(-1)).toMatchObject({ type: 'task.confirm.reply', payload: { request_id: 'r1', approved: true } })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('shows steps and the final outcome', () => {
+    const { push, taskId } = ready()
+    push('task.progress', { task_id: taskId, status: 'running', message: 'Step 1: thinking' })
+    expect(screen.getByText('Step 1: thinking')).toBeInTheDocument()
+    push('task.step', { task_id: taskId, step })
+    expect(screen.getByRole('list', { name: 'Task steps' })).toHaveTextContent('✓ open_application')
+    expect(screen.getByText('Expecting: Calculator is open')).toBeInTheDocument()
+    push('task.step', { task_id: taskId, step: { ...step, index: 2, previous_step_succeeded: true, actions: [] } })
+    expect(screen.getByText(/previous step verified/)).toBeInTheDocument()
+    push('task.progress', { task_id: taskId, status: 'succeeded', message: 'The result is 42.' })
+    expect(screen.getByText('Task succeeded: The result is 42.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start task' })).toBeEnabled()
+  })
+
+  it('cancels a running task', () => {
+    const { sent, taskId } = ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel task' }))
+    expect(sent.at(-1)).toMatchObject({ type: 'task.cancel', payload: { task_id: taskId } })
+  })
+})
