@@ -1,0 +1,79 @@
+# Installing OpenSkydive (Windows)
+
+## Requirements
+
+- Windows 10 (version 2004 or later) or Windows 11, 64-bit. Only Windows 11 has been tested so far.
+- About 1 GB of free disk space for the app, plus about 200 MB for speech models (downloaded on
+  first use).
+- 8 GB of RAM or more. Vision models need several GB of free memory.
+- Microsoft Edge (included with Windows), used for browser automation.
+- **Optional, but needed to ask about the screen and run tasks:** [Ollama](https://ollama.com/download)
+  with a vision model.
+
+## 1. Install the app
+
+1. Download `OpenSkydive Setup <version>.exe` from the
+   [Releases page](https://github.com/Abhi-0930/openskydive/releases).
+2. Run it. The installer is not code-signed yet, so Windows SmartScreen may say *"Windows
+   protected your PC"*. Click **More info**, then **Run anyway**, but only if you downloaded it from
+   the Releases page above.
+3. Choose where to install. Installation is per-user and doesn't need administrator rights.
+
+OpenSkydive then starts. Its icon sits in the system tray. Closing the window hides it there, and
+you quit from the tray icon's menu.
+
+## 2. Install a vision model (for questions and tasks)
+
+Install Ollama, then pull a small vision model:
+
+```powershell
+ollama pull qwen2.5vl:3b
+```
+
+In OpenSkydive, open **Settings → Model** and pick it.
+
+On a laptop without a supported GPU, expect about 1 minute per question and 1–4 minutes per agent
+step. A larger model (for example `qwen3-vl:4b`) chooses actions better but is slower without a GPU.
+
+## 3. First run
+
+- **Permissions:** in **Settings**, turn on **Allow screen capture** and, if you want the agent to
+  act, **Allow computer control**. They reset every time the app starts, on purpose.
+- **Voice:** the first time you hold **Hold to talk** or a reply is spoken, the speech models
+  (about 200 MB) download from Hugging Face. That needs an internet connection once. After that,
+  speech is processed entirely on your computer.
+- **Emergency stop:** **Ctrl+Alt+Esc** from anywhere, the **Stop** button, or moving the mouse into
+  the top-left corner of the screen.
+
+## Where things are stored
+
+| What | Where |
+|---|---|
+| App | the folder you chose (default `%LOCALAPPDATA%\Programs\OpenSkydive`) |
+| Logs, including the action audit log | `%APPDATA%\OpenSkydive\logs` |
+| Speech models | `%APPDATA%\OpenSkydive\voice` |
+| Preferences | Electron local storage under `%APPDATA%\OpenSkydive` |
+
+Screenshots, recordings, conversation history and transcripts are never written to disk.
+
+## Troubleshooting
+
+Run the built-in self-check from the install folder:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\OpenSkydive\resources\backend\openskydive-backend.exe" --self-check
+```
+
+It tests screen capture, UI Automation, browser automation, speech synthesis, speech recognition
+and Ollama, and prints `OK` or `FAIL` with the reason for each.
+
+- **Ollama is not running:** start Ollama from the Start menu, then click **retry** in the app.
+- **No microphone listed:** check *Settings → Privacy & security → Microphone* in Windows, and
+  allow desktop apps to use it.
+- **Clicks or typing do nothing in an app running as administrator:** Windows blocks input from
+  normal apps into elevated ones. Run that app normally.
+
+## Uninstall
+
+Use *Settings → Apps → Installed apps → OpenSkydive → Uninstall*. Your logs and speech models in
+`%APPDATA%\OpenSkydive` are kept. Delete that folder to remove them too.
