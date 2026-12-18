@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # Which agent-proposed actions need your OK first: "risky" (launches, Enter/Delete, hotkeys,
     # submits, anything the model marks consequential) or "all". There is no "none".
     agent_confirm: Literal["risky", "all"] = "risky"
+    # Screenshot width the agent sends to the model: smaller is faster, larger reads more detail.
+    agent_image_width: int = Field(default=1024, ge=480, le=1920)
 
     # Local speech models (downloaded into voice_data_dir; see README).
     voice_data_dir: Path = Path("data/voice")
