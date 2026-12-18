@@ -10,6 +10,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from app.api.permissions import CLOUD_CONSENT, cloud_blocked
 from app.api.screen import ScreenSession, Send
 from app.models.base import ModelError, ModelProvider
 from app.perception.capture import capture
@@ -113,6 +114,8 @@ class VisionSession:
             await self._error("permission_denied", "Screen capture is not allowed", msg.id)
         elif not self._state.vision_model:
             await self._error("model_unsupported", "Select a vision model first", msg.id)
+        elif cloud_blocked(self._state):
+            await self._error("permission_denied", CLOUD_CONSENT, msg.id)
         else:
             self._task_id = msg.id
             self._task = asyncio.create_task(self._run(msg, self._state.vision_model))
