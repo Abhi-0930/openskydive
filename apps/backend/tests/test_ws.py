@@ -38,6 +38,9 @@ def connect_authenticated(client: TestClient) -> Iterator[WebSocketTestSession]:
         welcome = ws.receive_json()
         assert welcome["type"] == "welcome"
         assert welcome["payload"]["protocol_version"] == PROTOCOL_VERSION
+        state = ws.receive_json()
+        assert state["type"] == "permission.state"
+        assert state["payload"] == {"screen_capture": False}
         yield ws
 
 
