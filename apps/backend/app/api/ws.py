@@ -150,6 +150,8 @@ async def _handle(
             await automation.set_allowed(state, msg.payload.automation)
         if msg.payload.phone is not None:
             await automation.set_allowed(state, msg.payload.phone, "phone")
+        if msg.payload.cloud is not None:
+            state.cloud_allowed = msg.payload.cloud
         await permissions.broadcast(state)
     elif isinstance(msg, MonitorsList):
         await screen.send_monitors()
