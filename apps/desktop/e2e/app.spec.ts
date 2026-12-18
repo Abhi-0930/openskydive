@@ -28,6 +28,18 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   const vision = window.getByRole('region', { name: 'Ask about the screen' })
   await expect(vision.getByText(/Ollama is not running/).or(vision.locator('select:enabled'))).toBeVisible()
 
+  // Phase 4: allowlisted actions run only after consent; Stop revokes it.
+  const control = window.getByRole('region', { name: 'Computer control' })
+  await expect(control.getByRole('button', { name: 'Run actions' })).toBeDisabled()
+  const allowControl = control.getByRole('checkbox', { name: 'Allow computer control' })
+  await allowControl.click()
+  await expect(allowControl).toBeChecked()
+  await control.getByRole('combobox').selectOption('List windows')
+  await control.getByRole('button', { name: 'Run actions' }).click()
+  await expect(control.getByText('Batch succeeded.')).toBeVisible({ timeout: 15_000 })
+  await control.getByRole('button', { name: /Stop/ }).click()
+  await expect(allowControl).not.toBeChecked()
+
   // The renderer's sandbox: no Node globals.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
 
