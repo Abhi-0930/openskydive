@@ -1,0 +1,141 @@
+import asyncio
+import hmac
+import logging
+import re
+from uuid import uuid4
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, ValidationError
+
+from app import __version__
+from app.config import Settings
+from app.schemas.messages import (
+    PROTOCOL_VERSION,
+    ClientMessage,
+    ErrorCode,
+    ErrorPayload,
+    Hello,
+    Ping,
+    Pong,
+    PongPayload,
+    ServerError,
+    TaskCancel,
+    Welcome,
+    WelcomePayload,
+    client_message_adapter,
+)
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+# Browsers always send Origin. Allow the Electron renderer (file:// in production, the Vite dev
+# server on localhost in development). Non-browser clients send none and still need the token.
+_ALLOWED_ORIGIN = re.compile(r"^(file://|http://(localhost|127\.0\.0\.1)(:\d+)?)$")
+
+CLOSE_UNAUTHORIZED = 4401
+CLOSE_FORBIDDEN_ORIGIN = 4403
+CLOSE_HANDSHAKE_TIMEOUT = 4408
+
+
+class _HandshakeFailed(Exception):
+    def __init__(self, code: ErrorCode, message: str, close_code: int) -> None:
+        super().__init__(message)
+        self.code, self.message, self.close_code = code, message, close_code
+
+
+async def _send(ws: WebSocket, msg: BaseModel) -> None:
+    await ws.send_text(msg.model_dump_json())
+
+
+def _error(code: ErrorCode, message: str, reply_to: str | None = None) -> ServerError:
+    return ServerError(payload=ErrorPayload(code=code, message=message, reply_to=reply_to))
+
+
+async def _receive(ws: WebSocket) -> ClientMessage:
+    """Receive and validate one client message. Raises ValidationError on bad input."""
+    msg = await ws.receive()
+    if msg["type"] == "websocket.disconnect":
+        raise WebSocketDisconnect(msg.get("code", 1000))
+    text = msg.get("text")
+    if text is None:
+        text = "<binary>"  # binary frames are not part of the protocol; fail validation below
+    return client_message_adapter.validate_json(text)
+
+
+async def _handshake(ws: WebSocket, settings: Settings) -> None:
+    try:
+        msg = await asyncio.wait_for(_receive(ws), timeout=settings.handshake_timeout_s)
+    except TimeoutError:
+        raise _HandshakeFailed(
+            "handshake_timeout", "No hello received", CLOSE_HANDSHAKE_TIMEOUT
+        ) from None
+    except ValidationError:
+        raise _HandshakeFailed(
+            "unauthorized", "First message must be a valid hello", CLOSE_UNAUTHORIZED
+        ) from None
+    if not isinstance(msg, Hello):
+        raise _HandshakeFailed("unauthorized", "First message must be hello", CLOSE_UNAUTHORIZED)
+    expected = settings.auth_token.get_secret_value().encode()
+    if not hmac.compare_digest(msg.payload.token.encode(), expected):
+        raise _HandshakeFailed("unauthorized", "Invalid token", CLOSE_UNAUTHORIZED)
+    if msg.payload.protocol_version != PROTOCOL_VERSION:
+        raise _HandshakeFailed(
+            "protocol_mismatch",
+            f"Server speaks protocol {PROTOCOL_VERSION}",
+            CLOSE_UNAUTHORIZED,
+        )
+
+
+async def _handle(ws: WebSocket, msg: ClientMessage) -> None:
+    if isinstance(msg, Ping):
+        await _send(ws, Pong(payload=PongPayload(ping_id=msg.id)))
+    elif isinstance(msg, TaskCancel):
+        # No task engine yet (Phase 5); report honestly instead of pretending to cancel.
+        await _send(ws, _error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
+    elif isinstance(msg, Hello):
+        await _send(ws, _error("already_authenticated", "Session already authenticated", msg.id))
+
+
+@router.websocket("/ws")
+async def ws_endpoint(ws: WebSocket) -> None:
+    settings: Settings = ws.app.state.settings
+    origin = ws.headers.get("origin")
+    if origin is not None and not _ALLOWED_ORIGIN.match(origin):
+        log.warning("Rejected WebSocket from origin %r", origin)
+        await ws.close(code=CLOSE_FORBIDDEN_ORIGIN)
+        return
+
+    await ws.accept()
+    try:
+        await _handshake(ws, settings)
+    except _HandshakeFailed as e:
+        log.warning("WebSocket handshake failed: %s", e.code)
+        await _send(ws, _error(e.code, e.message))
+        await ws.close(code=e.close_code)
+        return
+    except WebSocketDisconnect:
+        return
+
+    session_id = uuid4().hex
+    log.info("WebSocket session %s connected (origin %r)", session_id, origin)
+    await _send(
+        ws,
+        Welcome(
+            payload=WelcomePayload(
+                server_version=__version__,
+                protocol_version=PROTOCOL_VERSION,
+                session_id=session_id,
+            )
+        ),
+    )
+    try:
+        while True:
+            try:
+                msg = await _receive(ws)
+            except ValidationError as e:
+                # Report only the error count; message content may be private.
+                await _send(ws, _error("invalid_message", f"{e.error_count()} validation errors"))
+                continue
+            await _handle(ws, msg)
+    except WebSocketDisconnect as e:
+        log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)

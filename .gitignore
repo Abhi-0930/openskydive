@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Electron
+node_modules/
+out/
+dist/
+release/
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Runtime
+logs/
+*.log
+.env
+
+# OS / editors
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/

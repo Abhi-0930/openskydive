@@ -1,0 +1,81 @@
+"""Backend entry point. Run: uv run python -m app.main"""
+
+import ipaddress
+import logging
+import sys
+import threading
+import time
+
+import uvicorn
+from fastapi import FastAPI
+
+from app import __version__
+from app.api import health, ws
+from app.config import Settings
+from app.logging_setup import configure_logging
+
+log = logging.getLogger("openskydive")
+
+
+def create_app(settings: Settings) -> FastAPI:
+    app = FastAPI(title="OpenSkydive", version=__version__, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.state.started_at = time.monotonic()
+    app.include_router(health.router)
+    app.include_router(ws.router)
+    return app
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _exit_when_stdin_closes(server: uvicorn.Server) -> None:
+    """The desktop app holds our stdin pipe; EOF means it died, so shut down (no orphan)."""
+
+    def watch() -> None:
+        while sys.stdin.buffer.read(1024):
+            pass
+        log.info("Parent process gone (stdin closed); shutting down")
+        server.should_exit = True
+
+    threading.Thread(target=watch, name="stdin-watchdog", daemon=True).start()
+
+
+def main() -> None:
+    settings = Settings()
+    log_file = configure_logging(settings.log_level, settings.log_dir)
+    if not _is_loopback(settings.host):
+        log.warning(
+            "Binding to non-loopback address %s: backend is reachable from the network",
+            settings.host,
+        )
+    log.info(
+        "OpenSkydive backend %s starting on %s:%d (logs: %s)",
+        __version__,
+        settings.host,
+        settings.port,
+        log_file,
+    )
+
+    config = uvicorn.Config(
+        create_app(settings),
+        host=settings.host,
+        port=settings.port,
+        log_config=None,  # keep our logging setup
+        ws_ping_interval=20,  # protocol-level pings drop dead clients server-side
+        ws_ping_timeout=20,
+    )
+    server = uvicorn.Server(config)
+    if settings.exit_on_stdin_eof:
+        _exit_when_stdin_closes(server)
+    server.run()
+
+
+if __name__ == "__main__":
+    main()

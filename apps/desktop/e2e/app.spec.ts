@@ -1,0 +1,34 @@
+import { _electron as electron, expect, test } from '@playwright/test'
+
+// Requires `npm run build` first (npm run test:e2e does both).
+test('app launches, starts the backend, connects, and stops the backend on quit', async () => {
+  const app = await electron.launch({ args: ['.'] })
+  let port: number | null = null
+  app.process().stdout?.on('data', (chunk: Buffer) => {
+    const m = /healthy on port (\d+)/.exec(chunk.toString())
+    if (m?.[1]) port = Number(m[1])
+  })
+
+  const window = await app.firstWindow()
+  await expect(window.getByRole('status')).toHaveText('Connected', { timeout: 150_000 })
+  await expect(window.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible()
+  expect(port).not.toBeNull()
+
+  // The renderer's sandbox: no Node globals.
+  expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
+
+  await app.close()
+  await expect
+    .poll(
+      async () => {
+        try {
+          await fetch(`http://127.0.0.1:${port}/health`)
+          return 'up'
+        } catch {
+          return 'down'
+        }
+      },
+      { timeout: 10_000 },
+    )
+    .toBe('down')
+})
