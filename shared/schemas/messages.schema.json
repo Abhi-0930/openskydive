@@ -1,5 +1,82 @@
 {
   "$defs": {
+    "ActiveWindow": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "left": {
+          "title": "Left",
+          "type": "integer"
+        },
+        "process_id": {
+          "title": "Process Id",
+          "type": "integer"
+        },
+        "process_name": {
+          "title": "Process Name",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "top": {
+          "title": "Top",
+          "type": "integer"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "title",
+        "process_id",
+        "process_name",
+        "left",
+        "top",
+        "width",
+        "height"
+      ],
+      "title": "ActiveWindow",
+      "type": "object"
+    },
+    "CaptureOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "max_width": {
+          "default": 1280,
+          "maximum": 3840,
+          "minimum": 320,
+          "title": "Max Width",
+          "type": "integer"
+        },
+        "monitor": {
+          "default": 1,
+          "description": "0 = all monitors, 1.. = one display",
+          "minimum": 0,
+          "title": "Monitor",
+          "type": "integer"
+        },
+        "quality": {
+          "default": 70,
+          "maximum": 95,
+          "minimum": 30,
+          "title": "Quality",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monitor",
+        "max_width",
+        "quality"
+      ],
+      "title": "CaptureOptions",
+      "type": "object"
+    },
     "EmptyPayload": {
       "additionalProperties": false,
       "properties": {},
@@ -16,7 +93,10 @@
             "invalid_message",
             "already_authenticated",
             "unknown_task",
-            "protocol_mismatch"
+            "protocol_mismatch",
+            "permission_denied",
+            "invalid_monitor",
+            "capture_failed"
           ],
           "title": "Code",
           "type": "string"
@@ -106,6 +186,219 @@
       "title": "HelloPayload",
       "type": "object"
     },
+    "Monitor": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "left": {
+          "title": "Left",
+          "type": "integer"
+        },
+        "top": {
+          "title": "Top",
+          "type": "integer"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "index",
+        "left",
+        "top",
+        "width",
+        "height"
+      ],
+      "title": "Monitor",
+      "type": "object"
+    },
+    "Monitors": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/MonitorsPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "monitors",
+          "default": "monitors",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "Monitors",
+      "type": "object"
+    },
+    "MonitorsList": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "monitors.list",
+          "default": "monitors.list",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "MonitorsList",
+      "type": "object"
+    },
+    "MonitorsPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "monitors": {
+          "items": {
+            "$ref": "#/$defs/Monitor"
+          },
+          "title": "Monitors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "monitors"
+      ],
+      "title": "MonitorsPayload",
+      "type": "object"
+    },
+    "PermissionSet": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PermissionSetPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "permission.set",
+          "default": "permission.set",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PermissionSet",
+      "type": "object"
+    },
+    "PermissionSetPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "screen_capture": {
+          "title": "Screen Capture",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "screen_capture"
+      ],
+      "title": "PermissionSetPayload",
+      "type": "object"
+    },
+    "PermissionState": {
+      "additionalProperties": false,
+      "description": "Sent after welcome and after every permission.set.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PermissionStatePayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "permission.state",
+          "default": "permission.state",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PermissionState",
+      "type": "object"
+    },
+    "PermissionStatePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "screen_capture": {
+          "title": "Screen Capture",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "screen_capture"
+      ],
+      "title": "PermissionStatePayload",
+      "type": "object"
+    },
     "Ping": {
       "additionalProperties": false,
       "properties": {
@@ -187,6 +480,206 @@
       "title": "PongPayload",
       "type": "object"
     },
+    "ScreenCapture": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/CaptureOptions"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.capture",
+          "default": "screen.capture",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenCapture",
+      "type": "object"
+    },
+    "ScreenFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ScreenFramePayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.frame",
+          "default": "screen.frame",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenFrame",
+      "type": "object"
+    },
+    "ScreenFramePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "active_window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActiveWindow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "captured_at": {
+          "description": "Unix epoch milliseconds",
+          "title": "Captured At",
+          "type": "integer"
+        },
+        "data": {
+          "description": "Base64-encoded image",
+          "title": "Data",
+          "type": "string"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "mime": {
+          "const": "image/jpeg",
+          "default": "image/jpeg",
+          "title": "Mime",
+          "type": "string"
+        },
+        "monitor": {
+          "$ref": "#/$defs/Monitor"
+        },
+        "reply_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "screen.capture id; null for streams",
+          "title": "Reply To"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monitor",
+        "width",
+        "height",
+        "mime",
+        "data",
+        "captured_at",
+        "active_window",
+        "reply_to"
+      ],
+      "title": "ScreenFramePayload",
+      "type": "object"
+    },
+    "ScreenStreamStart": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/StreamOptions"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.stream.start",
+          "default": "screen.stream.start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenStreamStart",
+      "type": "object"
+    },
+    "ScreenStreamStop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.stream.stop",
+          "default": "screen.stream.stop",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenStreamStop",
+      "type": "object"
+    },
     "ServerError": {
       "additionalProperties": false,
       "properties": {
@@ -218,6 +711,47 @@
         "payload"
       ],
       "title": "ServerError",
+      "type": "object"
+    },
+    "StreamOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_ms": {
+          "default": 2000,
+          "maximum": 60000,
+          "minimum": 250,
+          "title": "Interval Ms",
+          "type": "integer"
+        },
+        "max_width": {
+          "default": 1280,
+          "maximum": 3840,
+          "minimum": 320,
+          "title": "Max Width",
+          "type": "integer"
+        },
+        "monitor": {
+          "default": 1,
+          "description": "0 = all monitors, 1.. = one display",
+          "minimum": 0,
+          "title": "Monitor",
+          "type": "integer"
+        },
+        "quality": {
+          "default": 70,
+          "maximum": 95,
+          "minimum": 30,
+          "title": "Quality",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monitor",
+        "max_width",
+        "quality",
+        "interval_ms"
+      ],
+      "title": "StreamOptions",
       "type": "object"
     },
     "TaskCancel": {
@@ -399,7 +933,12 @@
       "discriminator": {
         "mapping": {
           "hello": "#/$defs/Hello",
+          "monitors.list": "#/$defs/MonitorsList",
+          "permission.set": "#/$defs/PermissionSet",
           "ping": "#/$defs/Ping",
+          "screen.capture": "#/$defs/ScreenCapture",
+          "screen.stream.start": "#/$defs/ScreenStreamStart",
+          "screen.stream.stop": "#/$defs/ScreenStreamStop",
           "task.cancel": "#/$defs/TaskCancel"
         },
         "propertyName": "type"
@@ -413,6 +952,21 @@
         },
         {
           "$ref": "#/$defs/TaskCancel"
+        },
+        {
+          "$ref": "#/$defs/PermissionSet"
+        },
+        {
+          "$ref": "#/$defs/MonitorsList"
+        },
+        {
+          "$ref": "#/$defs/ScreenCapture"
+        },
+        {
+          "$ref": "#/$defs/ScreenStreamStart"
+        },
+        {
+          "$ref": "#/$defs/ScreenStreamStop"
         }
       ],
       "title": "Client"
@@ -421,7 +975,10 @@
       "discriminator": {
         "mapping": {
           "error": "#/$defs/ServerError",
+          "monitors": "#/$defs/Monitors",
+          "permission.state": "#/$defs/PermissionState",
           "pong": "#/$defs/Pong",
+          "screen.frame": "#/$defs/ScreenFrame",
           "task.progress": "#/$defs/TaskProgress",
           "welcome": "#/$defs/Welcome"
         },
@@ -439,6 +996,15 @@
         },
         {
           "$ref": "#/$defs/TaskProgress"
+        },
+        {
+          "$ref": "#/$defs/PermissionState"
+        },
+        {
+          "$ref": "#/$defs/Monitors"
+        },
+        {
+          "$ref": "#/$defs/ScreenFrame"
         }
       ],
       "title": "Server"
