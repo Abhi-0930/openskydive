@@ -100,4 +100,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if "--self-check" in sys.argv:
+        from app.selfcheck import main as self_check
+
+        sys.exit(self_check())
     main()
