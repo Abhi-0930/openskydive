@@ -133,19 +133,27 @@ class Executor:
             case FocusWindow():
                 return desktop.focus_window(a.window_handle, a.title_contains)
             case Click():
-                return desktop.click(*self._point(a.target), button=a.button)
+                x, y = self._point(a.target)
+                desktop.guard_point(x, y)
+                return desktop.click(x, y, button=a.button)
             case DoubleClick():
-                return desktop.click(*self._point(a.target), double=True)
+                x, y = self._point(a.target)
+                desktop.guard_point(x, y)
+                return desktop.click(x, y, double=True)
             case MoveMouse():
                 return desktop.move(a.x, a.y)
             case Scroll():
-                t = a.target
-                return desktop.scroll(t.x if t else None, t.y if t else None, a.amount)
+                x, y = (a.target.x, a.target.y) if a.target else desktop.cursor_pos()
+                desktop.guard_point(x, y)
+                return desktop.scroll(x, y, a.amount)
             case TypeText():
+                desktop.guard_keyboard()
                 return desktop.type_text(a.text, stop)
             case PressKey():
+                desktop.guard_keyboard()
                 return desktop.press_key(a.key, a.presses)
             case Hotkey():
+                desktop.guard_keyboard()
                 return desktop.hotkey(a.keys)
             case OpenApplication():
                 return desktop.open_application(a.name)
