@@ -20,6 +20,11 @@ export interface Protocol {
     | AutomationStop
     | TaskStart
     | TaskConfirmReply
+    | VoiceDevicesList
+    | VoiceListenStart
+    | VoiceListenStop
+    | VoiceSpeak
+    | VoiceStopSpeaking
   server:
     | Welcome
     | Pong
@@ -35,6 +40,9 @@ export interface Protocol {
     | ActionDone
     | TaskStep
     | TaskConfirm
+    | VoiceDevices
+    | VoiceState
+    | VoiceTranscript
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -416,6 +424,70 @@ export interface TaskConfirmReplyPayload {
   approved: boolean
   request_id: string
 }
+export interface VoiceDevicesList {
+  id: string
+  payload: EmptyPayload5
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.devices.list'
+}
+export interface EmptyPayload5 {}
+/**
+ * Push-to-talk pressed: start recording (and stop any speech playing).
+ */
+export interface VoiceListenStart {
+  id: string
+  payload: VoiceListenStartPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.listen.start'
+}
+export interface VoiceListenStartPayload {
+  /**
+   * Input device index; null = default
+   */
+  device: number | null
+}
+/**
+ * Push-to-talk released: stop recording and transcribe.
+ */
+export interface VoiceListenStop {
+  id: string
+  payload: EmptyPayload6
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.listen.stop'
+}
+export interface EmptyPayload6 {}
+export interface VoiceSpeak {
+  id: string
+  payload: VoiceSpeakPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.speak'
+}
+export interface VoiceSpeakPayload {
+  device: number | null
+  text: string
+}
+export interface VoiceStopSpeaking {
+  id: string
+  payload: EmptyPayload7
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.stop_speaking'
+}
+export interface EmptyPayload7 {}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -466,6 +538,7 @@ export interface ErrorPayload {
     | 'model_unsupported'
     | 'model_error'
     | 'busy'
+    | 'voice_error'
   message: string
   reply_to: string | null
 }
@@ -728,4 +801,55 @@ export interface TaskConfirmPayload {
    * Title of the window the actions are meant for
    */
   window: string | null
+}
+export interface VoiceDevices {
+  id: string
+  payload: VoiceDevicesPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.devices'
+}
+export interface VoiceDevicesPayload {
+  default_input: number | null
+  default_output: number | null
+  inputs: AudioDevice[]
+  outputs: AudioDevice[]
+}
+export interface AudioDevice {
+  index: number
+  name: string
+}
+export interface VoiceState {
+  id: string
+  payload: VoiceStatePayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.state'
+}
+export interface VoiceStatePayload {
+  listening: boolean
+  speaking: boolean
+}
+export interface VoiceTranscript {
+  id: string
+  payload: VoiceTranscriptPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'voice.transcript'
+}
+export interface VoiceTranscriptPayload {
+  audio_ms: number
+  language: string
+  text: string
+  transcribe_ms: number
+  /**
+   * Recording hit the 30 s limit
+   */
+  truncated: boolean
 }
