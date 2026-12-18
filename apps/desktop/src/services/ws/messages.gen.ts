@@ -18,6 +18,8 @@ export interface Protocol {
     | VisionAsk
     | ActionRun
     | AutomationStop
+    | TaskStart
+    | TaskConfirmReply
   server:
     | Welcome
     | Pong
@@ -31,6 +33,8 @@ export interface Protocol {
     | VisionAnswer
     | ActionResult
     | ActionDone
+    | TaskStep
+    | TaskConfirm
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -383,6 +387,35 @@ export interface AutomationStop {
   type: 'automation.stop'
 }
 export interface EmptyPayload4 {}
+/**
+ * Start an agent task. Its id is this message's id; cancel with task.cancel.
+ */
+export interface TaskStart {
+  id: string
+  payload: TaskStartPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'task.start'
+}
+export interface TaskStartPayload {
+  instruction: string
+  max_steps: number
+}
+export interface TaskConfirmReply {
+  id: string
+  payload: TaskConfirmReplyPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'task.confirm.reply'
+}
+export interface TaskConfirmReplyPayload {
+  approved: boolean
+  request_id: string
+}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -625,4 +658,74 @@ export interface ActionDone {
 export interface ActionDonePayload {
   batch_id: string
   status: 'succeeded' | 'failed' | 'stopped'
+}
+export interface TaskStep {
+  id: string
+  payload: TaskStepPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'task.step'
+}
+export interface TaskStepPayload {
+  step: AgentStep
+  task_id: string
+}
+export interface AgentStep {
+  actions: ActionRecord[]
+  active_window: string | null
+  /**
+   * null when no confirmation was needed
+   */
+  confirmed: boolean | null
+  expectation: string
+  index: number
+  model_ms: number
+  plan: string[]
+  previous_step_succeeded: boolean | null
+  /**
+   * Since the previous step; null on step 1
+   */
+  screen_changed: boolean | null
+  verification_note: string
+}
+/**
+ * The agent wants to run these actions; reply with task.confirm.reply within 2 minutes.
+ */
+export interface TaskConfirm {
+  id: string
+  payload: TaskConfirmPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'task.confirm'
+}
+export interface TaskConfirmPayload {
+  actions: (
+    | FocusWindow
+    | Click
+    | DoubleClick
+    | MoveMouse
+    | Scroll
+    | TypeText
+    | PressKey
+    | Hotkey
+    | Wait
+    | OpenApplication
+    | BrowserNavigate
+    | BrowserClick
+    | BrowserType
+  )[]
+  /**
+   * What the agent expects these actions to do
+   */
+  reason: string
+  request_id: string
+  task_id: string
+  /**
+   * Title of the window the actions are meant for
+   */
+  window: string | null
 }
