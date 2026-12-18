@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     # submits, anything the model marks consequential) or "all". There is no "none".
     agent_confirm: Literal["risky", "all"] = "risky"
 
+    # Local speech models (downloaded into voice_data_dir; see README).
+    voice_data_dir: Path = Path("data/voice")
+    whisper_model: str = "base.en"
+    whisper_language: str | None = "en"  # None = auto-detect (multilingual models only)
+    piper_voice: str = "en_US-lessac-medium"
+
     @model_validator(mode="after")
     def _remote_models_need_consent(self) -> "Settings":
         host = urlsplit(self.ollama_url).hostname or ""
