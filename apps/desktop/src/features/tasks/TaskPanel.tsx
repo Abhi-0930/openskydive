@@ -8,6 +8,8 @@ type Outcome = { status: string; message: string }
 
 // Said while a task runs, these interrupt it (the rest of the transcript is ignored).
 const STOP_WORDS = /^\s*(stop|cancel|abort)\b/i
+// "On my phone, open WhatsApp…" picks the phone (a fixed rule, not a model guess).
+const PHONE_PHRASE = /^\s*on (my )?(phone|mobile)\b/i
 
 /** Give the agent a task, watch each step, and approve or decline risky actions. */
 export function TaskPanel({ client }: { client: BackendClient }) {
@@ -22,14 +24,20 @@ export function TaskPanel({ client }: { client: BackendClient }) {
   const voiceStarts = useApp((s) => s.prefs.voiceStartsTasks)
   const setPref = useApp((s) => s.setPref)
   const [thinkingChars, setThinkingChars] = useState(0)
+  const [device, setDevice] = useState('desktop')
+  const phones = useLatest(client, 'phone.devices')?.payload.devices.filter((d) => d.state === 'device') ?? []
 
-  const missing = !permissions?.screen_capture
-    ? 'Allow screen capture first'
-    : !permissions.automation
-      ? 'Allow computer control first'
-      : !model
-        ? 'Choose a vision model first'
-        : null
+  useEffect(() => {
+    if (!client.last('phone.devices')) client.send({ ...envelope('phone.devices.list'), payload: {} })
+  }, [client])
+
+  const missingFor = (dev: string) => {
+    if (dev !== 'desktop' && !permissions?.phone) return 'Allow phone control first'
+    if (dev === 'desktop' && !permissions?.screen_capture) return 'Allow screen capture first'
+    if (dev === 'desktop' && !permissions?.automation) return 'Allow computer control first'
+    return model ? null : 'Choose a vision model first'
+  }
+  const missing = missingFor(device)
 
   useEffect(
     () =>
@@ -56,20 +64,28 @@ export function TaskPanel({ client }: { client: BackendClient }) {
           if (STOP_WORDS.test(msg.payload.text)) client.send({ ...envelope('task.cancel'), payload: { task_id: taskId } })
           else setProgress('A task is running — say “stop” to cancel it.')
         } else if (msg.type === 'voice.transcript' && msg.payload.text && !taskId) {
-          setInstruction(msg.payload.text)
-          if (voiceStarts && !missing) start(undefined, msg.payload.text)
+          onInstruction(msg.payload.text)
+          if (voiceStarts && !missingFor(deviceFor(msg.payload.text))) start(undefined, msg.payload.text)
         } else if (msg.type === 'error' && msg.payload.reply_to === taskId) {
           setOutcome({ status: 'failed', message: msg.payload.message })
           setTaskId(null)
         }
       }),
     // start and missing are recomputed each render from these values
-    [client, taskId, voiceStarts, permissions, model],
+    [client, taskId, voiceStarts, permissions, model, device, phones.length],
   )
 
+  /** The device a task text implies: the first ready phone for "on my phone…", else the picker. */
+  const deviceFor = (text: string) => (PHONE_PHRASE.test(text) && phones[0] ? phones[0].serial : device)
+  const onInstruction = (text: string) => {
+    setInstruction(text)
+    if (PHONE_PHRASE.test(text) && phones[0]) setDevice(phones[0].serial) // shown before it runs
+  }
   const start = (e?: FormEvent, text = instruction) => {
     e?.preventDefault()
-    const msg = { ...envelope('task.start'), payload: { instruction: text.trim(), max_steps: 12 } }
+    const target = deviceFor(text)
+    setDevice(target)
+    const msg = { ...envelope('task.start'), payload: { instruction: text.trim(), max_steps: 12, device: target } }
     if (!client.send(msg)) return
     useApp.getState().say('user', msg.payload.instruction)
     setTaskId(msg.id)
@@ -87,12 +103,28 @@ export function TaskPanel({ client }: { client: BackendClient }) {
 
   return (
     <section aria-label="Agent task" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="text-sm font-medium">Do a task</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="text-sm font-medium">Do a task on</h2>
+        <select
+          aria-label="Device"
+          value={device}
+          disabled={!!taskId}
+          onChange={(e) => setDevice(e.target.value)}
+          className="rounded border border-zinc-300 bg-transparent px-1 text-sm dark:border-zinc-700"
+        >
+          <option value="desktop">this computer</option>
+          {phones.map((p) => (
+            <option key={p.serial} value={p.serial}>
+              phone: {p.model || p.serial}
+            </option>
+          ))}
+        </select>
+      </div>
       <form onSubmit={start} className="flex gap-2">
         <input
           aria-label="Task"
           value={instruction}
-          onChange={(e) => setInstruction(e.target.value)}
+          onChange={(e) => onInstruction(e.target.value)}
           maxLength={2000}
           placeholder={missing ?? 'e.g. Open Calculator and work out 12 + 30'}
           className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
