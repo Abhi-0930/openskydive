@@ -10,6 +10,9 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.perception.capture import Monitor
+from app.perception.windows import ActiveWindow
+
 PROTOCOL_VERSION = 1
 
 
@@ -65,7 +68,82 @@ class TaskCancel(_Envelope):
     payload: TaskCancelPayload
 
 
+class PermissionSetPayload(_Model):
+    screen_capture: bool
+
+
+class PermissionSet(_Envelope):
+    type: Literal["permission.set"] = "permission.set"
+    payload: PermissionSetPayload
+
+
+class MonitorsList(_Envelope):
+    type: Literal["monitors.list"] = "monitors.list"
+    payload: EmptyPayload = EmptyPayload()
+
+
+class CaptureOptions(_Model):
+    monitor: int = Field(default=1, ge=0, description="0 = all monitors, 1.. = one display")
+    max_width: int = Field(default=1280, ge=320, le=3840)
+    quality: int = Field(default=70, ge=30, le=95)
+
+
+class ScreenCapture(_Envelope):
+    type: Literal["screen.capture"] = "screen.capture"
+    payload: CaptureOptions
+
+
+class StreamOptions(CaptureOptions):
+    interval_ms: int = Field(default=2000, ge=250, le=60000)
+
+
+class ScreenStreamStart(_Envelope):
+    type: Literal["screen.stream.start"] = "screen.stream.start"
+    payload: StreamOptions
+
+
+class ScreenStreamStop(_Envelope):
+    type: Literal["screen.stream.stop"] = "screen.stream.stop"
+    payload: EmptyPayload = EmptyPayload()
+
+
 # --- server -> client -------------------------------------------------------------------------
+
+
+class PermissionStatePayload(_Model):
+    screen_capture: bool
+
+
+class PermissionState(_Envelope):
+    """Sent after welcome and after every permission.set."""
+
+    type: Literal["permission.state"] = "permission.state"
+    payload: PermissionStatePayload
+
+
+class MonitorsPayload(_Model):
+    monitors: list[Monitor]
+
+
+class Monitors(_Envelope):
+    type: Literal["monitors"] = "monitors"
+    payload: MonitorsPayload
+
+
+class ScreenFramePayload(_Model):
+    monitor: Monitor
+    width: int
+    height: int
+    mime: Literal["image/jpeg"] = "image/jpeg"
+    data: str = Field(description="Base64-encoded image")
+    captured_at: int = Field(description="Unix epoch milliseconds")
+    active_window: ActiveWindow | None
+    reply_to: str | None = Field(default=None, description="screen.capture id; null for streams")
+
+
+class ScreenFrame(_Envelope):
+    type: Literal["screen.frame"] = "screen.frame"
+    payload: ScreenFramePayload
 
 
 class WelcomePayload(_Model):
@@ -95,6 +173,9 @@ ErrorCode = Literal[
     "already_authenticated",
     "unknown_task",
     "protocol_mismatch",
+    "permission_denied",
+    "invalid_monitor",
+    "capture_failed",
 ]
 
 
@@ -120,8 +201,21 @@ class TaskProgress(_Envelope):
     payload: TaskProgressPayload
 
 
-ClientMessage = Annotated[Hello | Ping | TaskCancel, Field(discriminator="type")]
-ServerMessage = Annotated[Welcome | Pong | ServerError | TaskProgress, Field(discriminator="type")]
+ClientMessage = Annotated[
+    Hello
+    | Ping
+    | TaskCancel
+    | PermissionSet
+    | MonitorsList
+    | ScreenCapture
+    | ScreenStreamStart
+    | ScreenStreamStop,
+    Field(discriminator="type"),
+]
+ServerMessage = Annotated[
+    Welcome | Pong | ServerError | TaskProgress | PermissionState | Monitors | ScreenFrame,
+    Field(discriminator="type"),
+]
 
 client_message_adapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)
 
