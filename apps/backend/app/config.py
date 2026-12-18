@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     whisper_language: str | None = "en"  # None = auto-detect (multilingual models only)
     piper_voice: str = "en_US-lessac-medium"
 
+    # Android phone control through Google's adb (winget install Google.PlatformTools).
+    adb_path: str = "adb"
+
     @model_validator(mode="after")
     def _remote_models_need_consent(self) -> "Settings":
         host = urlsplit(self.ollama_url).hostname or ""
