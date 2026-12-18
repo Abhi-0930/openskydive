@@ -39,7 +39,10 @@ class FakeOllama:
             return httpx2.Response(200, json={"models": models})
         if request.url.path == "/api/show":
             name = json.loads(request.content)["model"]
-            caps = ["completion", "vision"] if name == "vlm:3b" else ["completion", "tools"]
+            caps = {
+                "vlm:3b": ["completion", "vision"],
+                "think:4b": ["completion", "vision", "thinking"],
+            }.get(name, ["completion", "tools"])
             info = {"general.architecture": "x", "x.context_length": 32768}
             return httpx2.Response(200, json={"capabilities": caps, "model_info": info})
         if request.url.path == "/api/chat":
@@ -141,6 +144,8 @@ def test_ask_streams_then_returns_structured_answer(
 
     req = ollama.chat_requests[0]
     assert req["model"] == "vlm:3b" and req["stream"] is True
+    assert req["options"] == {"num_predict": 1024}  # runaway generation is capped
+    assert "think" not in req  # only sent to models that report thinking
     assert req["format"]["required"] == ["answer", "observations"]
     system, user = req["messages"]
     assert "untrusted" in system["content"]
@@ -192,6 +197,15 @@ def test_slow_ollama_does_not_block_other_messages(vclient: TestClient, ollama: 
         ws.send_json(msg("ping", id_="p"))
         assert ws.receive_json()["type"] == "pong"
         assert ws.receive_json()["type"] == "models"
+
+
+async def test_thinking_models_get_think_false(ollama: FakeOllama) -> None:
+    provider = OllamaProvider("http://ollama.test", transport=httpx2.MockTransport(ollama.handler))
+    try:
+        assert [t async for t in provider.chat_stream("think:4b", [])]
+        assert ollama.chat_requests[-1]["think"] is False
+    finally:
+        await provider.aclose()
 
 
 def test_remote_model_server_needs_consent() -> None:
