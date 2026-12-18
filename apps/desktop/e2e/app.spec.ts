@@ -40,6 +40,11 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await control.getByRole('button', { name: /Stop/ }).click()
   await expect(allowControl).not.toBeChecked()
 
+  // Phase 5: the task panel refuses to start without both permissions (Stop just revoked control).
+  const task = window.getByRole('region', { name: 'Agent task' })
+  await expect(task.getByPlaceholder('Allow computer control first')).toBeVisible()
+  await expect(task.getByRole('button', { name: 'Start task' })).toBeDisabled()
+
   // The renderer's sandbox: no Node globals.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
 
