@@ -22,4 +22,5 @@ def test_defaults_bind_to_loopback() -> None:
 
 def test_committed_schema_is_up_to_date() -> None:
     # Fails when messages.py changed without regenerating: npm run gen:schemas (apps/desktop).
+    # read_text() already turns CRLF (a Windows git checkout) into "\n": content is compared.
     assert SCHEMA_PATH.read_text(encoding="utf-8") == render_schema()
