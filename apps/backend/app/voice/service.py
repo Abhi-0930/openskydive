@@ -144,8 +144,9 @@ class Transcriber:
 
 
 class Speaker:
-    def __init__(self, voice_path: Path) -> None:
+    def __init__(self, voice_path: Path, auto_download: bool = True) -> None:
         self._path = voice_path
+        self.auto_download = auto_download
         self._voice: Any = None
         self._lock = threading.Lock()
         self._cancelled = threading.Event()
@@ -160,16 +161,29 @@ class Speaker:
         with self._lock:
             if self._voice is None:
                 if not self._path.exists():
-                    raise VoiceError(
-                        f"Voice model not found at {self._path}. See the README to download it."
-                    )
-                from piper import PiperVoice
+                    self._download()
+                from piper_tts import PiperVoice
 
                 self._voice = PiperVoice.load(str(self._path))
             chunks = list(self._voice.synthesize(text))
         if not chunks:
             return np.zeros(0, np.int16), 22050
         return np.concatenate([c.audio_int16_array for c in chunks]), chunks[0].sample_rate
+
+    def _download(self) -> None:
+        """First use: fetch the voice (~60 MB) from the Piper voices repository."""
+        if not self.auto_download:
+            raise VoiceError(
+                f"Voice model not found at {self._path}. See the README to download it."
+            )
+        from piper_tts.download_voices import download_voice
+
+        log.info("Downloading speech voice %s (first use)", self._path.stem)
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            download_voice(self._path.stem, self._path.parent)
+        except Exception as e:
+            raise VoiceError(f"Could not download the voice {self._path.stem}: {e}") from e
 
     def play(self, audio: np.ndarray, rate: int, device: int | None) -> None:
         """Blocks until playback ends or stop() is called."""
