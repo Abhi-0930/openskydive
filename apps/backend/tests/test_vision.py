@@ -11,6 +11,7 @@ from starlette.testclient import WebSocketTestSession
 
 from app.config import Settings
 from app.main import create_app
+from app.models.base import ModelError
 from app.models.ollama import OllamaProvider
 from tests.conftest import TOKEN
 from tests.test_screen import grant, msg
@@ -226,6 +227,23 @@ async def test_thinking_models_get_think_false(ollama: FakeOllama) -> None:
     try:
         assert [t async for t in provider.chat_stream("think:4b", [])]
         assert ollama.chat_requests[-1]["think"] is False
+    finally:
+        await provider.aclose()
+
+
+async def test_reasoning_only_reply_is_a_clear_error() -> None:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        lines = [
+            {"message": {"content": "", "thinking": "Let me think about the screen..."}},
+            {"message": {"content": ""}, "done": True},
+        ]
+        return httpx2.Response(200, content="".join(json.dumps(x) + "\n" for x in lines))
+
+    provider = OllamaProvider("http://ollama.test", transport=httpx2.MockTransport(handler))
+    provider._thinking["think:4b"] = True
+    try:
+        with pytest.raises(ModelError, match="only produced hidden reasoning"):
+            [t async for t in provider.chat_stream("think:4b", [])]
     finally:
         await provider.aclose()
 
