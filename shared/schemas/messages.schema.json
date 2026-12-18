@@ -361,6 +361,101 @@
       "title": "ActiveWindow",
       "type": "object"
     },
+    "AgentStep": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/ActionRecord"
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "active_window": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Window"
+        },
+        "confirmed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null when no confirmation was needed",
+          "title": "Confirmed"
+        },
+        "expectation": {
+          "title": "Expectation",
+          "type": "string"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "model_ms": {
+          "title": "Model Ms",
+          "type": "integer"
+        },
+        "plan": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Plan",
+          "type": "array"
+        },
+        "previous_step_succeeded": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Step Succeeded"
+        },
+        "screen_changed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Since the previous step; null on step 1",
+          "title": "Screen Changed"
+        },
+        "verification_note": {
+          "title": "Verification Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "active_window",
+        "screen_changed",
+        "previous_step_succeeded",
+        "verification_note",
+        "plan",
+        "expectation",
+        "actions",
+        "confirmed",
+        "model_ms"
+      ],
+      "title": "AgentStep",
+      "type": "object"
+    },
     "AutomationStop": {
       "additionalProperties": false,
       "description": "Emergency stop: abort running actions and revoke the automation permission.",
@@ -1926,6 +2021,196 @@
       "title": "TaskCancelPayload",
       "type": "object"
     },
+    "TaskConfirm": {
+      "additionalProperties": false,
+      "description": "The agent wants to run these actions; reply with task.confirm.reply within 2 minutes.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskConfirmPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "task.confirm",
+          "default": "task.confirm",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "TaskConfirm",
+      "type": "object"
+    },
+    "TaskConfirmPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "browser_click": "#/$defs/BrowserClick",
+                "browser_navigate": "#/$defs/BrowserNavigate",
+                "browser_type": "#/$defs/BrowserType",
+                "click": "#/$defs/Click",
+                "double_click": "#/$defs/DoubleClick",
+                "focus_window": "#/$defs/FocusWindow",
+                "hotkey": "#/$defs/Hotkey",
+                "move_mouse": "#/$defs/MoveMouse",
+                "open_application": "#/$defs/OpenApplication",
+                "press_key": "#/$defs/PressKey",
+                "scroll": "#/$defs/Scroll",
+                "type_text": "#/$defs/TypeText",
+                "wait": "#/$defs/Wait"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/FocusWindow"
+              },
+              {
+                "$ref": "#/$defs/Click"
+              },
+              {
+                "$ref": "#/$defs/DoubleClick"
+              },
+              {
+                "$ref": "#/$defs/MoveMouse"
+              },
+              {
+                "$ref": "#/$defs/Scroll"
+              },
+              {
+                "$ref": "#/$defs/TypeText"
+              },
+              {
+                "$ref": "#/$defs/PressKey"
+              },
+              {
+                "$ref": "#/$defs/Hotkey"
+              },
+              {
+                "$ref": "#/$defs/Wait"
+              },
+              {
+                "$ref": "#/$defs/OpenApplication"
+              },
+              {
+                "$ref": "#/$defs/BrowserNavigate"
+              },
+              {
+                "$ref": "#/$defs/BrowserClick"
+              },
+              {
+                "$ref": "#/$defs/BrowserType"
+              }
+            ]
+          },
+          "title": "Actions",
+          "type": "array"
+        },
+        "reason": {
+          "description": "What the agent expects these actions to do",
+          "title": "Reason",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Title of the window the actions are meant for",
+          "title": "Window"
+        }
+      },
+      "required": [
+        "task_id",
+        "request_id",
+        "actions",
+        "reason",
+        "window"
+      ],
+      "title": "TaskConfirmPayload",
+      "type": "object"
+    },
+    "TaskConfirmReply": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskConfirmReplyPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "task.confirm.reply",
+          "default": "task.confirm.reply",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "TaskConfirmReply",
+      "type": "object"
+    },
+    "TaskConfirmReplyPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "approved"
+      ],
+      "title": "TaskConfirmReplyPayload",
+      "type": "object"
+    },
     "TaskProgress": {
       "additionalProperties": false,
       "properties": {
@@ -1989,6 +2274,115 @@
         "message"
       ],
       "title": "TaskProgressPayload",
+      "type": "object"
+    },
+    "TaskStart": {
+      "additionalProperties": false,
+      "description": "Start an agent task. Its id is this message's id; cancel with task.cancel.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskStartPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "task.start",
+          "default": "task.start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "TaskStart",
+      "type": "object"
+    },
+    "TaskStartPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "instruction": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "max_steps": {
+          "default": 12,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "instruction",
+        "max_steps"
+      ],
+      "title": "TaskStartPayload",
+      "type": "object"
+    },
+    "TaskStep": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskStepPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "task.step",
+          "default": "task.step",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "TaskStep",
+      "type": "object"
+    },
+    "TaskStepPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "step": {
+          "$ref": "#/$defs/AgentStep"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "step"
+      ],
+      "title": "TaskStepPayload",
       "type": "object"
     },
     "TypeText": {
@@ -2311,6 +2705,8 @@
           "screen.stream.start": "#/$defs/ScreenStreamStart",
           "screen.stream.stop": "#/$defs/ScreenStreamStop",
           "task.cancel": "#/$defs/TaskCancel",
+          "task.confirm.reply": "#/$defs/TaskConfirmReply",
+          "task.start": "#/$defs/TaskStart",
           "vision.ask": "#/$defs/VisionAsk"
         },
         "propertyName": "type"
@@ -2354,6 +2750,12 @@
         },
         {
           "$ref": "#/$defs/AutomationStop"
+        },
+        {
+          "$ref": "#/$defs/TaskStart"
+        },
+        {
+          "$ref": "#/$defs/TaskConfirmReply"
         }
       ],
       "title": "Client"
@@ -2369,7 +2771,9 @@
           "permission.state": "#/$defs/PermissionState",
           "pong": "#/$defs/Pong",
           "screen.frame": "#/$defs/ScreenFrame",
+          "task.confirm": "#/$defs/TaskConfirm",
           "task.progress": "#/$defs/TaskProgress",
+          "task.step": "#/$defs/TaskStep",
           "vision.answer": "#/$defs/VisionAnswer",
           "vision.delta": "#/$defs/VisionDelta",
           "welcome": "#/$defs/Welcome"
@@ -2412,6 +2816,12 @@
         },
         {
           "$ref": "#/$defs/ActionDone"
+        },
+        {
+          "$ref": "#/$defs/TaskStep"
+        },
+        {
+          "$ref": "#/$defs/TaskConfirm"
         }
       ],
       "title": "Server"
