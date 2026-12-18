@@ -9,11 +9,14 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ValidationError
 
 from app import __version__
+from app.api import automation, permissions
 from app.api.screen import ScreenSession
 from app.api.vision import VisionSession
 from app.config import Settings
 from app.schemas.messages import (
     PROTOCOL_VERSION,
+    ActionRun,
+    AutomationStop,
     ClientMessage,
     ErrorCode,
     ErrorPayload,
@@ -97,10 +100,19 @@ async def _handshake(ws: WebSocket, settings: Settings) -> None:
         )
 
 
+def _describe(e: ValidationError) -> str:
+    """First validation problem by location, never echoing the (possibly private) input."""
+    first = e.errors(include_input=False, include_url=False)[0]
+    where = ".".join(str(p) for p in first["loc"])
+    more = f" (+{e.error_count() - 1} more)" if e.error_count() > 1 else ""
+    return f"{where}: {first['msg']}{more}"
+
+
 async def _handle(
     send: Callable[[BaseModel], Awaitable[None]],
     screen: ScreenSession,
     vision: VisionSession,
+    auto: automation.AutomationSession,
     msg: ClientMessage,
 ) -> None:
     if isinstance(msg, Ping):
@@ -112,7 +124,12 @@ async def _handle(
     elif isinstance(msg, Hello):
         await send(_error("already_authenticated", "Session already authenticated", msg.id))
     elif isinstance(msg, PermissionSet):
-        await screen.set_permission(msg.payload.screen_capture)
+        state = screen.app_state
+        if msg.payload.screen_capture is not None:
+            await screen.set_permission(msg.payload.screen_capture)
+        if msg.payload.automation is not None:
+            await automation.set_allowed(state, msg.payload.automation)
+        await permissions.broadcast(state)
     elif isinstance(msg, MonitorsList):
         await screen.send_monitors()
     elif isinstance(msg, ScreenCapture):
@@ -130,6 +147,10 @@ async def _handle(
         vision.spawn(vision.select(msg.payload.name, msg.id))
     elif isinstance(msg, VisionAsk):
         await vision.ask(msg)
+    elif isinstance(msg, ActionRun):
+        await auto.run_batch(msg)
+    elif isinstance(msg, AutomationStop):
+        await automation.emergency_stop(screen.app_state)
 
 
 @router.websocket("/ws")
@@ -172,18 +193,21 @@ async def ws_endpoint(ws: WebSocket) -> None:
 
     screen = ScreenSession(send, ws.app.state)
     vision = VisionSession(send, ws.app.state, screen)
-    await screen.send_permission_state()
+    auto = automation.AutomationSession(send, ws.app.state, screen)
+    ws.app.state.sessions.add(send)
+    await send(permissions.permission_state(ws.app.state))
     try:
         while True:
             try:
                 msg = await _receive(ws)
             except ValidationError as e:
-                # Report only the error count; message content may be private.
-                await send(_error("invalid_message", f"{e.error_count()} validation errors"))
+                await send(_error("invalid_message", _describe(e)))
                 continue
-            await _handle(send, screen, vision, msg)
+            await _handle(send, screen, vision, auto, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
         screen.stop_stream()
         vision.close()
+        auto.close()
+        ws.app.state.sessions.discard(send)
