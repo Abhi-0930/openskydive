@@ -87,6 +87,37 @@ def test_permission_is_app_wide_and_survives_reconnect(client: TestClient) -> No
         assert ws.receive_json()["payload"] == {"screen_capture": True, "automation": False}
 
 
+def test_change_detection() -> None:
+    from PIL import Image
+
+    from app.perception.watch import changed, difference
+
+    black, grey = Image.new("L", (64, 40), 0), Image.new("L", (64, 40), 40)
+    assert difference(black, black) == 0 and not changed(black, black)
+    assert changed(black, grey)
+
+
+async def test_settle_returns_within_timeout() -> None:
+    from app.perception.watch import wait_until_settled
+
+    waited = await wait_until_settled(timeout_s=1.5, interval_s=0.1)
+    assert 0 < waited <= 1.5
+
+
+def test_watch_needs_permission_then_reports_baseline(client: TestClient) -> None:
+    with session(client) as ws:
+        ws.send_json(msg("screen.watch.start", {"monitor": 1, "interval_ms": 250}))
+        assert ws.receive_json()["payload"]["code"] == "permission_denied"
+        grant(ws)
+        ws.send_json(msg("screen.watch.start", {"monitor": 1, "interval_ms": 250}))
+        first = ws.receive_json()
+        assert first["type"] == "screen.changed" and first["payload"]["window_changed"] is True
+        ws.send_json(msg("permission.set", {"screen_capture": False}))  # revoking stops watching
+        while (m := ws.receive_json())["type"] == "screen.changed":
+            pass
+        assert m["type"] == "permission.state"
+
+
 def test_stream_sends_frames_and_revoke_stops_it(client: TestClient) -> None:
     with session(client) as ws:
         grant(ws)
