@@ -34,6 +34,7 @@ def decision(
     done: bool = False,
     ok: bool | None = None,
     consequential: bool = False,
+    expected_text: str = "",
 ) -> str:
     return json.dumps(
         {
@@ -44,6 +45,7 @@ def decision(
             "plan": ["finish"],
             "actions": actions or [],
             "expectation": "something visible",
+            "expected_text": expected_text,
             "consequential": consequential,
         }
     )
@@ -371,3 +373,51 @@ def test_task_cancel_over_ws(aclient: TestClient, scripted: ScriptedModel) -> No
         assert done["payload"]["status"] == "cancelled"
         start(ws, id_="task2")  # the lock was released
         until(ws, lambda m: m["type"] == "task.progress" and m["payload"]["task_id"] == "task2")
+
+
+# --- smarter agent: the expected text is checked on screen ------------------------------------
+
+
+def test_text_on_screen() -> None:
+    from app.agent.loop import text_on_screen
+
+    obs = fake_observation()
+    obs.elements = [{"element_id": 0, "control_type": "Text", "name": "Display is  42"}]
+    assert text_on_screen("display is 42", obs) is True
+    assert text_on_screen("1242", obs) is False
+    assert text_on_screen("", obs) is None
+    obs.elements = []
+    assert text_on_screen("42", obs) is None  # nothing readable: unknown, not a failure
+
+
+async def test_done_is_rejected_until_the_expected_text_is_on_screen(executor: Executor) -> None:
+    shown: list[str] = ["1242", "1242", "42"]
+
+    async def observe() -> Observation:
+        obs = fake_observation(len(shown) * 40)
+        obs.elements = [{"element_id": 0, "control_type": "Text", "name": shown.pop(0)}]
+        return obs
+
+    model = ScriptedModel(
+        [
+            decision([WAIT], expected_text="42"),
+            decision(done=True, ok=True),  # claims done, but the screen still shows 1242
+            decision(done=True, ok=True),  # now the screen shows 42
+        ]
+    )
+    agent, log = make_agent(model, executor)
+    agent._observe = observe
+    assert await agent.run(Task("t", "add 12 and 30", 5)) == ("succeeded", "All done.")
+    steps = log["steps"]
+    assert [s.text_verified for s in steps] == [None, False, True]
+    assert "expected text '42' is NOT visible" in model.calls[1][1]["content"]
+
+
+def test_phone_app_list_is_filtered_by_the_task() -> None:
+    from app.agent.targets import apps_line
+
+    apps = ["com.whatsapp", "com.google.android.calculator", "com.instagram.android"]
+    assert apps_line(apps, "Open the calculator") == (
+        "Apps matching the task: com.google.android.calculator (3 apps installed)"
+    )
+    assert apps_line(apps, "do something") == "Apps on the home screen: " + ", ".join(apps)
