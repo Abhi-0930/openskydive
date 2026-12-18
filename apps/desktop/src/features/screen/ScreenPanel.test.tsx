@@ -36,7 +36,7 @@ describe('ScreenPanel', () => {
   it('uses permission state received before mount', () => {
     const { client } = fakeClient(true)
     render(<ScreenPanel client={client} />)
-    expect(screen.getByRole('checkbox')).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Allow screen capture' })).toBeChecked()
   })
 
   it('renders a received frame with the active window', () => {
@@ -54,6 +54,18 @@ describe('ScreenPanel', () => {
     })
     expect(screen.getByRole('img')).toHaveAttribute('src', 'data:image/jpeg;base64,AAAA')
     expect(screen.getByText(/Active: Notepad/)).toBeInTheDocument()
+  })
+
+  it('watches for changes without images and shows the active window', () => {
+    const { client, sent, push } = fakeClient(true)
+    render(<ScreenPanel client={client} />)
+    const watch = screen.getByRole('checkbox', { name: /Watch for changes/ })
+    fireEvent.click(watch)
+    expect(sent.at(-1)).toMatchObject({ type: 'screen.watch.start', payload: { monitor: 1, interval_ms: 1000 } })
+    push('screen.changed', { active_window: 'Calculator', window_changed: true, change: 12, captured_at: 0 })
+    expect(screen.getByText(/Active: Calculator/)).toBeInTheDocument()
+    fireEvent.click(watch)
+    expect(sent.at(-1)?.type).toBe('screen.watch.stop')
   })
 
   it('stops live mode when the backend reports an error', () => {
