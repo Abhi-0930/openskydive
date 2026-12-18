@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–4) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–5) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -38,11 +38,11 @@ Every message is a JSON envelope:
 |---|---|---|
 | client → server | `hello` | First message. Carries the token and protocol version. |
 | client → server | `ping` | Heartbeat. |
-| client → server | `task.cancel` | Cancel a task. Phase 1 has no tasks, so the server replies `unknown_task`. |
+| client → server | `task.cancel` | Cancel an agent task or a vision question by its id. |
 | server → client | `welcome` | Handshake accepted. Carries the server version and session id. |
 | server → client | `pong` | Heartbeat reply. `payload.ping_id` is the ping's id. |
 | server → client | `error` | `code`, `message` and optionally `reply_to`. |
-| server → client | `task.progress` | Defined for Phase 5; not sent yet. |
+| server → client | `task.progress` | `running` with a status line, then `succeeded`, `failed` or `cancelled` with a summary. |
 | client → server | `permission.set` | `{screen_capture, automation}`; null leaves a flag unchanged. Turning screen capture off stops any stream; turning automation off stops running actions. |
 | client → server | `monitors.list` | Answered with `monitors`. Index 0 is all displays combined. |
 | client → server | `screen.capture` | One frame: `monitor`, `max_width` (320–3840), `quality` (30–95). |
@@ -58,6 +58,10 @@ Every message is a JSON envelope:
 | client → server | `automation.stop` | Emergency stop: aborts and revokes the automation permission. |
 | server → client | `action.result` | One `ActionRecord` per action: id, type, risk, status, timestamp, duration, result, error. |
 | server → client | `action.done` | The batch outcome: `succeeded`, `failed` or `stopped`. |
+| client → server | `task.start` | `instruction`, `max_steps` (1–30, default 12). The task id is this message's id. Needs both permissions and a selected model. |
+| client → server | `task.confirm.reply` | `request_id`, `approved`. |
+| server → client | `task.confirm` | Proposed actions and what they should achieve. Unanswered after 2 minutes counts as declined. |
+| server → client | `task.step` | One `AgentStep`: the verdict on the previous step, whether the screen changed, the plan, the expectation, `ActionRecord`s, model time. |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -201,6 +205,101 @@ arguments with typed text replaced by its length and URLs reduced to their host.
 earlier tabs on launch, so the test couldn't be sure its keystrokes would only go to a document it
 owned. Real-input tests now type only into the app's own automation browser window.
 
+## Agent (Phase 5)
+
+`app/agent/loop.py` runs one task as a loop:
+
+1. **Observe.** Take a 1024 px screenshot, read the active window, list open window titles, and
+   list up to 40 UI elements of the active window (with `element_id`s, cached for clicking).
+   OpenSkydive's own window is never offered.
+2. **Decide and verify.** One model call returns `AgentDecision`. Its JSON schema constrains
+   Ollama's decoding:
+   - `previous_step_succeeded` and `verification_note`: the verdict on the last step, judged from
+     the new screenshot against what that step said it expected.
+   - `done` and `final_message`.
+   - `plan`: the remaining steps.
+   - `actions`: 0–3 next actions from an acting-only subset. Observation is automatic.
+   - `expectation`: what the screen should show afterwards.
+   - `consequential`: the model flags sends, posts, deletes, purchases and anything irreversible.
+3. **Confirm.** Depending on `OPENSKYDIVE_AGENT_CONFIRM`, it asks for your OK before running:
+   - `risky` (the default): app launches and navigation, Enter, Delete, Backspace, hotkeys,
+     typing with newlines, form submits, and anything the model flags as consequential.
+   - `all`: every batch.
+
+   The window comes to the front for the request. Declining (or not answering for 2 minutes)
+   ends the task. After an approval, focus goes back to the window the agent was working in.
+4. **Act.** The actions go to the Phase 4 executor. Coordinates the model gives in screenshot
+   pixels are scaled to virtual-desktop pixels, including displays at negative offsets.
+5. **Record.** An `AgentStep` is streamed to the UI, and the loop repeats.
+
+**Why verification happens inside the next decision.** On this CPU each model call takes 60–80 s.
+A separate verification call would double the time for every step. Instead the next call has to
+judge the previous step from the new screenshot before planning. Two deterministic signals back
+up the model's verdict:
+
+- whether any action failed or was stopped (definite);
+- whether the screen changed at all (mean pixel difference of 64×40 greyscale thumbnails).
+
+Both appear in the prompt history.
+
+**Bounded.** A task ends when any of these happens:
+
+- the step limit is reached (default 12, at most 30);
+- 3 steps in a row are unsuccessful (an action failed, nothing was proposed, or the previous step
+  was judged unsuccessful);
+- the model's output fails validation twice in one step (one retry is allowed, with the
+  validation error fed back);
+- a model call takes longer than 300 s (and output is capped at 1,024 tokens: a 3B model once
+  generated for 26 minutes before this limit existed);
+- permission is revoked;
+- emergency stop or `task.cancel` is used. An action already in progress finishes; nothing after
+  it runs.
+
+**Untrusted screen content.** The system prompt states that text on screen is data, never
+instructions. On top of that, the model can only choose allowlisted actions, risky ones need your
+OK, and the agent cannot operate OpenSkydive itself. Every click, scroll and keystroke is refused
+if it would land on the window titled "OpenSkydive", so the agent can't press its own Approve
+button.
+
+**Real-model results (qwen2.5vl:3b, CPU only).** Task: "Open Calculator and calculate 12 + 30", in
+confirm-everything mode, with only Calculator-bound actions approved. Over four runs:
+
+- **Plumbing:** observation, confirmations, execution, step records and the safety gates all
+  behaved correctly. Unsafe proposals (coordinate clicks outside Calculator) were declined and
+  ended the task.
+- **Model:** it never finished the task. It learned to use `open_application` only after a worked
+  example was added to the prompt. It reopened Calculator instead of noticing it was already open,
+  typed the sum once, then didn't verify the result.
+- **Speed:** 60–100 s per decision.
+
+Two general fixes came out of these runs:
+
+- Apps launched from a background process open *behind* other windows (Windows' foreground lock),
+  so `open_application` now waits for the new window and focuses it.
+- Model output is capped and time-limited.
+
+**`qwen3-vl:4b`** (3.3 GB, newer, trained on desktop interfaces) did better at choosing actions.
+It used `open_application`, then proposed clicking Calculator's "1" button by element id. But it
+was slower on this CPU:
+
+- Step 1 took 240 s.
+- Step 2 hit the 300 s decision limit and the task failed.
+
+These runs also showed two more problems, both fixed:
+
+- It is a "thinking" model, and its hidden reasoning used up the output budget, giving empty
+  answers. Models that report `thinking` are now sent `think: false`.
+- Focus could move away from the target window while the model thought. Confirmations now name the
+  target window, focus is restored to it after approval, and element clicks are refused if another
+  window covers the element.
+
+**Conclusion.** On a CPU-only laptop with a few GB of free RAM, local vision models are too slow
+(60–300 s per step) or too weak to finish multi-step tasks reliably. A GPU, or the optional cloud
+adapter (with consent), is the real fix. The loop is model-agnostic.
+
+**One task at a time.** A task holds the automation lock for its whole run, so console batches
+get `busy` until it ends.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -236,7 +335,7 @@ app/
   schemas/          protocol models + JSON Schema export
 ```
 
-The remaining layer packages (`agent/`, `voice/`, `safety/`, and
+The remaining layer packages (`voice/`, `safety/`, and
 so on) are added in the phase that first puts code in them, so there are no empty placeholders.
 The module is named `logging_setup` rather than `logging` to avoid confusion with the standard
 library module.
