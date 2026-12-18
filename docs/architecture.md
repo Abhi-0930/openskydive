@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–9) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–10) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -70,6 +70,10 @@ Every message is a JSON envelope:
 | client → server | `screen.watch.start` / `.stop` | Event-driven perception: `monitor`, `interval_ms` (250–10000). Needs screen permission. |
 | server → client | `screen.changed` | Sent only when the screen changes noticeably or the active window changes: `active_window`, `window_changed`, `change`, `captured_at`. |
 | server → client | `task.thinking` | Characters of the agent's reply generated so far (at most every 0.5 s). |
+| client → server | `phone.devices.list` | Answered with `phone.devices`: `available` (is adb installed), devices with serial, state, model. |
+| client → server | `phone.pair` | Wireless debugging: host, pairing port, 6-digit code, connect port. |
+| client → server | `phone.capture` | Phone screenshot plus elements (needs phone permission), answered with `phone.frame`. |
+| client → server | `phone.action.run` | Phone action console; results come back as `action.result` and `action.done`. |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -452,6 +456,65 @@ speech), and Ollama. It exits non-zero if a required check fails.
 - **The release workflow:** hasn't run on GitHub Actions yet.
 - **Code signing:** the installer is unsigned, so SmartScreen will warn.
 
+## Android phone control (Phase 10)
+
+See [android-design.md](android-design.md) for the full design. In short:
+
+- **Connection.** `app/android/adb.py` runs Google's `adb` with a fixed argument list, never a
+  shell string on the PC. A missing adb produces an install hint. Wireless debugging pairs with
+  `adb pair` and then `adb connect`.
+- **Eyes.** `app/android/device.py` covers:
+  - the screenshot (`screencap -p`);
+  - elements from `uiautomator dump`: clickable or text-bearing nodes with text, class, resource
+    id, password flag, focus and bounds, at most 60;
+  - the app in front, the screen size, the screen-on and keyguard state, and the home-screen apps.
+- **Hands.** `app/android/actions.py` is a separate allowlist: tap, long_press, swipe
+  (direction), type_text, press_key (back, home, recents, enter, delete, tab, escape), open_app,
+  and wait. Package names must match the pattern **and** be on the phone's home screen.
+  `type_text` accepts printable ASCII only and is single-quoted for the phone's shell, so nothing
+  in it is interpreted.
+- **One agent loop.** The loop is now device-agnostic. A `Target` (`app/agent/targets.py`)
+  supplies observe, settle, act, the decision schema, the system prompt and the confirmation
+  rules. `DesktopTarget` is the previous behaviour, unchanged; `PhoneTarget` is new.
+  Screenshot-pixel coordinates map to phone pixels the same way as on desktop.
+- **Safety.**
+  - A separate **phone** permission, off at every launch. Revoking it stops only the phone. The
+    emergency stop (Ctrl+Alt+Esc or Stop) stops and revokes both.
+  - `open_app`, Enter, Delete and model-flagged consequential actions need confirmation. The
+    confirmation card names the phone.
+  - **Typing into a field Android marks as a password is refused:** the screen is re-read before
+    every `type_text`.
+  - **A locked phone or a dark screen ends the task with "unlock it yourself."** OpenSkydive
+    never unlocks a phone.
+  - Phone actions go into the audit log, with typed text redacted.
+- **Choosing the device.**
+  - The task box has a device picker.
+  - A task starting with "on my phone" or "on mobile" switches the picker to the first ready phone
+    as you type. That's a fixed rule, not a model guess. Spoken tasks follow the same rule.
+- **Tested** against a fake `adb` that answers like a phone with real-format output (23 tests),
+  plus an opt-in real-phone test (`OPENSKYDIVE_TEST_PHONE=1`).
+- **Moving screens.** On animated screens (video feeds such as Instagram) `uiautomator` never
+  sees a still screen and reports "could not get idle state". Observation then continues with the
+  screenshot alone, and the prompt tells the model to use screenshot coordinates.
+
+**Real-phone results** (motorola edge 70 pro, Android, over USB):
+
+- **Phone access:** screenshot 0.66 s; elements 2.3 s (9 on the home screen); 152 home-screen
+  apps; the opt-in test (Home, open Calculator, Home) passed.
+- **Agent task with `qwen2.5vl:3b`,** in confirm-everything mode with only Calculator-bound
+  actions approved:
+  - It **opened Calculator from Instagram** in step 1.
+  - It then re-opened it three times. That led to the repeat guard below.
+  - It typed "12 + 30 =" in step 6 and hit the step limit. The display read 1242, because "12"
+    was already on screen and the model never cleared it or checked the result.
+  - Each decision took 84–216 s.
+- **`qwen3-vl:4b`** returned only hidden reasoning even with `think: false` (Ollama 0.40). The
+  provider now reports that clearly and suggests a non-thinking model.
+
+**Repeat guard** (applies to desktop and phone): proposing exactly the same actions as the previous
+step counts as an unsuccessful step, and the history marks it as REPEATED. A stuck model now
+gives up after 3 steps instead of running to the step limit.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -487,7 +550,7 @@ app/
   schemas/          protocol models + JSON Schema export
 ```
 
-The remaining layer packages (`safety/` and
+Packages for the remaining layers (`safety/` and
 so on) are added in the phase that first puts code in them, so there are no empty placeholders.
 The module is named `logging_setup` rather than `logging` to avoid confusion with the standard
 library module.
