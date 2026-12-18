@@ -19,6 +19,7 @@ from app.logging_setup import configure_logging
 from app.models.base import ModelProvider
 from app.models.ollama import OllamaProvider
 from app.perception.windows import enable_dpi_awareness
+from app.voice.service import Recorder, Speaker, Transcriber
 
 log = logging.getLogger("openskydive")
 
@@ -43,6 +44,12 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     app.state.executor = Executor(settings.browser_headless)
     app.state.automation_lock = asyncio.Lock()
     app.state.sessions = set()
+    voice_dir = settings.voice_data_dir
+    app.state.recorder = Recorder()
+    app.state.transcriber = Transcriber(
+        settings.whisper_model, voice_dir / "whisper", settings.whisper_language
+    )
+    app.state.speaker = Speaker(voice_dir / "piper" / f"{settings.piper_voice}.onnx")
     app.include_router(health.router)
     app.include_router(ws.router)
     app.include_router(automation.router)
