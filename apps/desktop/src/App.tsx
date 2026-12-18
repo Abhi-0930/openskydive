@@ -4,6 +4,7 @@ import { ConnectionStatus } from './features/connection/ConnectionStatus'
 import { useBackendConnection } from './features/connection/useBackendConnection'
 import { ActivityView } from './features/history/ActivityView'
 import { ConversationView } from './features/history/ConversationView'
+import { PhonePanel } from './features/phone/PhonePanel'
 import { ScreenPanel } from './features/screen/ScreenPanel'
 import { SettingsView } from './features/settings/SettingsView'
 import { CompactBar } from './features/shell/CompactBar'
@@ -110,6 +111,7 @@ export function App() {
                 <p className="text-xs text-zinc-500">Developer tools: capture the screen and run allowlisted actions directly.</p>
                 <ScreenPanel client={client} />
                 <AutomationPanel client={client} />
+                <PhonePanel client={client} />
               </div>
             </>
           )}
