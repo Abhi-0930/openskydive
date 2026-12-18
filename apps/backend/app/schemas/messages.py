@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.automation.actions import Action, ActionRecord, ActionStatus
 from app.models.base import ModelInfo
 from app.perception.capture import Monitor
 from app.perception.windows import ActiveWindow
@@ -70,7 +71,10 @@ class TaskCancel(_Envelope):
 
 
 class PermissionSetPayload(_Model):
-    screen_capture: bool
+    """Fields left null are unchanged."""
+
+    screen_capture: bool | None = None
+    automation: bool | None = None
 
 
 class PermissionSet(_Envelope):
@@ -135,11 +139,30 @@ class VisionAsk(_Envelope):
     payload: VisionAskPayload
 
 
+class ActionRunPayload(_Model):
+    actions: list[Action] = Field(min_length=1, max_length=50)
+
+
+class ActionRun(_Envelope):
+    """Run actions in order; stops at the first one that does not succeed."""
+
+    type: Literal["action.run"] = "action.run"
+    payload: ActionRunPayload
+
+
+class AutomationStop(_Envelope):
+    """Emergency stop: abort running actions and revoke the automation permission."""
+
+    type: Literal["automation.stop"] = "automation.stop"
+    payload: EmptyPayload = EmptyPayload()
+
+
 # --- server -> client -------------------------------------------------------------------------
 
 
 class PermissionStatePayload(_Model):
     screen_capture: bool
+    automation: bool
 
 
 class PermissionState(_Envelope):
@@ -220,6 +243,26 @@ class VisionAnswer(_Envelope):
     payload: VisionAnswerPayload
 
 
+class ActionResultPayload(_Model):
+    batch_id: str
+    record: ActionRecord
+
+
+class ActionResult(_Envelope):
+    type: Literal["action.result"] = "action.result"
+    payload: ActionResultPayload
+
+
+class ActionDonePayload(_Model):
+    batch_id: str
+    status: ActionStatus
+
+
+class ActionDone(_Envelope):
+    type: Literal["action.done"] = "action.done"
+    payload: ActionDonePayload
+
+
 class WelcomePayload(_Model):
     server_version: str
     protocol_version: int
@@ -290,7 +333,9 @@ ClientMessage = Annotated[
     | ScreenStreamStop
     | ModelsList
     | ModelSelect
-    | VisionAsk,
+    | VisionAsk
+    | ActionRun
+    | AutomationStop,
     Field(discriminator="type"),
 ]
 ServerMessage = Annotated[
@@ -303,7 +348,9 @@ ServerMessage = Annotated[
     | ScreenFrame
     | Models
     | VisionDelta
-    | VisionAnswer,
+    | VisionAnswer
+    | ActionResult
+    | ActionDone,
     Field(discriminator="type"),
 ]
 
