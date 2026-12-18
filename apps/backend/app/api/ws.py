@@ -33,6 +33,8 @@ from app.schemas.messages import (
     ScreenCapture,
     ScreenStreamStart,
     ScreenStreamStop,
+    ScreenWatchStart,
+    ScreenWatchStop,
     ServerError,
     TaskCancel,
     TaskConfirmReply,
@@ -152,6 +154,10 @@ async def _handle(
             await send(_error("permission_denied", "Screen capture is not allowed", msg.id))
     elif isinstance(msg, ScreenStreamStop):
         screen.stop_stream()
+    elif isinstance(msg, ScreenWatchStart):
+        await screen.start_watch(msg.payload, msg.id)
+    elif isinstance(msg, ScreenWatchStop):
+        screen.stop_watch()
     elif isinstance(msg, ModelsList):
         vision.spawn(vision.send_models())
     elif isinstance(msg, ModelSelect):
@@ -235,6 +241,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
         screen.stop_stream()
+        screen.stop_watch()
         vision.close()
         auto.close()
         tasks.close()
