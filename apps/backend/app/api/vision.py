@@ -4,6 +4,7 @@ import asyncio
 import base64
 import logging
 import time
+from collections import deque
 from collections.abc import Coroutine
 from typing import Any
 
@@ -39,6 +40,7 @@ SYSTEM_PROMPT = (
     "`observations`."
 )
 RESULT_SCHEMA = VisionResult.model_json_schema()
+HISTORY_TURNS = 4  # earlier screenshots are not resent: only the newest screen is shown
 
 
 class VisionSession:
@@ -49,6 +51,8 @@ class VisionSession:
         self._task: asyncio.Task[None] | None = None
         self._task_id: str | None = None
         self._background: set[asyncio.Task[None]] = set()
+        # Recent questions and answers (text only) so follow-ups like "and the second one?" work.
+        self._history: deque[tuple[str, str]] = deque(maxlen=HISTORY_TURNS)
 
     def spawn(self, coro: Coroutine[Any, Any, None]) -> None:
         """Run a model call off the message loop, so a slow Ollama never delays pings."""
@@ -90,10 +94,17 @@ class VisionSession:
             )
             return
         self._state.vision_model = name
-        log.info("Vision model set to %s", name)
+        log.info("Vision model set to %s; loading it", name)
+        self.spawn(self._preload(name))
         await self._send(
             Models(payload=ModelsPayload(available=True, models=models, selected=name))
         )
+
+    async def _preload(self, name: str) -> None:
+        try:
+            await self._provider.load(name)
+        except ModelError as e:  # not fatal: the first question loads it instead
+            log.warning("Preloading %s failed: %s", name, e)
 
     async def ask(self, msg: VisionAsk) -> None:
         if self._task and not self._task.done():
@@ -128,8 +139,13 @@ class VisionSession:
         except IndexError as e:
             await self._error("invalid_monitor", str(e), msg.id)
             return
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+        messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        for question, answer in self._history:
+            messages += [
+                {"role": "user", "content": question},
+                {"role": "assistant", "content": answer},
+            ]
+        messages += [
             {
                 "role": "user",
                 "content": p.question,
@@ -153,6 +169,7 @@ class VisionSession:
             # Schema-constrained output should parse; if a model ignores it, show its text as-is.
             log.warning("Model %s returned output that does not match the schema", model)
             result = VisionResult(answer=raw.strip(), observations=[])
+        self._history.append((p.question, result.answer))
         await self._send(
             VisionAnswer(
                 payload=VisionAnswerPayload(
