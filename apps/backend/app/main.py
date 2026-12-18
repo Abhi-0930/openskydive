@@ -18,6 +18,7 @@ from app.automation.executor import Executor
 from app.config import Settings, _is_loopback
 from app.logging_setup import configure_logging
 from app.models.base import ModelProvider
+from app.models.claude import ClaudeProvider, ModelRouter
 from app.models.ollama import OllamaProvider
 from app.perception.windows import enable_dpi_awareness
 from app.voice.service import Recorder, Speaker, Transcriber
@@ -29,7 +30,7 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
-        if isinstance(app.state.models, OllamaProvider):
+        if hasattr(app.state.models, "aclose"):
             await app.state.models.aclose()
         await app.state.executor.close()
 
@@ -39,7 +40,11 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     app.state.settings = settings
     app.state.started_at = time.monotonic()
     app.state.screen_capture_allowed = False  # explicit user grant required, never persisted
-    app.state.models = models or OllamaProvider(settings.ollama_url)
+    app.state.models = models or ModelRouter(
+        OllamaProvider(settings.ollama_url),
+        ClaudeProvider(settings.cloud_model) if settings.cloud_model else None,
+    )
+    app.state.cloud_allowed = False  # explicit user grant required, never persisted
     app.state.vision_model = settings.vision_model
     app.state.automation_allowed = False  # explicit user grant required, never persisted
     app.state.executor = Executor(settings.browser_headless)
