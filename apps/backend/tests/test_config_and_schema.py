@@ -1,8 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
-from app.main import _is_loopback
+from app.config import Settings, _is_loopback
 from app.schemas.export import SCHEMA_PATH, render_schema
 
 
