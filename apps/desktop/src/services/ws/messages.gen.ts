@@ -13,6 +13,8 @@ export interface Protocol {
     | ScreenCapture
     | ScreenStreamStart
     | ScreenStreamStop
+    | ScreenWatchStart
+    | ScreenWatchStop
     | ModelsList
     | ModelSelect
     | VisionAsk
@@ -43,6 +45,8 @@ export interface Protocol {
     | VoiceDevices
     | VoiceState
     | VoiceTranscript
+    | ScreenChanged
+    | TaskThinking
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -154,16 +158,42 @@ export interface ScreenStreamStop {
   type: 'screen.stream.stop'
 }
 export interface EmptyPayload2 {}
-export interface ModelsList {
+/**
+ * Event-driven perception: report screen changes without sending images or calling a model.
+ */
+export interface ScreenWatchStart {
+  id: string
+  payload: ScreenWatchStartPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.watch.start'
+}
+export interface ScreenWatchStartPayload {
+  interval_ms: number
+  monitor: number
+}
+export interface ScreenWatchStop {
   id: string
   payload: EmptyPayload3
   /**
    * Unix epoch milliseconds
    */
   ts: number
-  type: 'models.list'
+  type: 'screen.watch.stop'
 }
 export interface EmptyPayload3 {}
+export interface ModelsList {
+  id: string
+  payload: EmptyPayload4
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'models.list'
+}
+export interface EmptyPayload4 {}
 export interface ModelSelect {
   id: string
   payload: ModelSelectPayload
@@ -387,14 +417,14 @@ export interface BrowserType {
  */
 export interface AutomationStop {
   id: string
-  payload: EmptyPayload4
+  payload: EmptyPayload5
   /**
    * Unix epoch milliseconds
    */
   ts: number
   type: 'automation.stop'
 }
-export interface EmptyPayload4 {}
+export interface EmptyPayload5 {}
 /**
  * Start an agent task. Its id is this message's id; cancel with task.cancel.
  */
@@ -426,14 +456,14 @@ export interface TaskConfirmReplyPayload {
 }
 export interface VoiceDevicesList {
   id: string
-  payload: EmptyPayload5
+  payload: EmptyPayload6
   /**
    * Unix epoch milliseconds
    */
   ts: number
   type: 'voice.devices.list'
 }
-export interface EmptyPayload5 {}
+export interface EmptyPayload6 {}
 /**
  * Push-to-talk pressed: start recording (and stop any speech playing).
  */
@@ -457,14 +487,14 @@ export interface VoiceListenStartPayload {
  */
 export interface VoiceListenStop {
   id: string
-  payload: EmptyPayload6
+  payload: EmptyPayload7
   /**
    * Unix epoch milliseconds
    */
   ts: number
   type: 'voice.listen.stop'
 }
-export interface EmptyPayload6 {}
+export interface EmptyPayload7 {}
 export interface VoiceSpeak {
   id: string
   payload: VoiceSpeakPayload
@@ -480,14 +510,14 @@ export interface VoiceSpeakPayload {
 }
 export interface VoiceStopSpeaking {
   id: string
-  payload: EmptyPayload7
+  payload: EmptyPayload8
   /**
    * Unix epoch milliseconds
    */
   ts: number
   type: 'voice.stop_speaking'
 }
-export interface EmptyPayload7 {}
+export interface EmptyPayload8 {}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -852,4 +882,41 @@ export interface VoiceTranscriptPayload {
    * Recording hit the 30 s limit
    */
   truncated: boolean
+}
+export interface ScreenChanged {
+  id: string
+  payload: ScreenChangedPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'screen.changed'
+}
+export interface ScreenChangedPayload {
+  active_window: string | null
+  /**
+   * Unix epoch milliseconds
+   */
+  captured_at: number
+  /**
+   * Mean grey-level difference vs the last report (0-255)
+   */
+  change: number
+  window_changed: boolean
+}
+export interface TaskThinking {
+  id: string
+  payload: TaskThinkingPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'task.thinking'
+}
+export interface TaskThinkingPayload {
+  /**
+   * Characters of the model's reply generated so far
+   */
+  chars: number
+  task_id: string
 }
