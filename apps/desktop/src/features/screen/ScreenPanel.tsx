@@ -41,7 +41,7 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
   }, [client])
 
   const setPermission = (screen_capture: boolean) =>
-    client.send({ ...envelope('permission.set'), payload: { screen_capture, automation: null } })
+    client.send({ ...envelope('permission.set'), payload: { screen_capture, automation: null, phone: null } })
   const captureOnce = () =>
     client.send({ ...envelope('screen.capture'), payload: { monitor, max_width: MAX_WIDTH, quality: 70 } })
   const toggleLive = () => {
