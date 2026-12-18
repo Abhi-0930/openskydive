@@ -13,6 +13,7 @@ class ModelInfo:
     vision: bool | None
     tools: bool | None
     context_length: int | None
+    cloud: bool = False  # runs at a cloud provider: screenshots leave the computer
 
 
 class ModelError(Exception):
