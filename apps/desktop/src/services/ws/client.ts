@@ -34,7 +34,7 @@ export function backoffDelay(attempt: number, baseMs: number, maxMs: number, ran
   return Math.round(ceiling * (0.5 + random() * 0.5))
 }
 
-function envelope<T extends ClientMessage['type']>(type: T) {
+export function envelope<T extends ClientMessage['type']>(type: T) {
   return { type, id: crypto.randomUUID().replaceAll('-', ''), ts: Date.now() }
 }
 
@@ -53,6 +53,7 @@ export class BackendClient {
   private state: ConnectionState = { status: 'connecting', session: null, lastError: null, latencyMs: null }
   private readonly listeners = new Set<() => void>()
   private readonly messageListeners = new Set<(msg: ServerMessage) => void>()
+  private readonly latest = new Map<ServerMessage['type'], ServerMessage>()
   private readonly opts: Required<Omit<ClientOptions, 'WebSocketImpl'>> & { WebSocketImpl: typeof WebSocket }
 
   constructor(options: ClientOptions) {
@@ -72,6 +73,11 @@ export class BackendClient {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Last message of a type, for state sent before a component subscribed (e.g. permission.state). */
+  last<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }> | undefined {
+    return this.latest.get(type) as Extract<ServerMessage, { type: T }> | undefined
   }
 
   onMessage(listener: (msg: ServerMessage) => void): () => void {
@@ -147,6 +153,7 @@ export class BackendClient {
         this.setState({ lastError: `${msg.payload.code}: ${msg.payload.message}` })
         break
     }
+    this.latest.set(msg.type, msg)
     this.messageListeners.forEach((l) => l(msg))
   }
 
