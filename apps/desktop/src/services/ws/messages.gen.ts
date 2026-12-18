@@ -107,6 +107,7 @@ export interface PermissionSet {
  */
 export interface PermissionSetPayload {
   automation: boolean | null
+  cloud: boolean | null
   phone: boolean | null
   screen_capture: boolean | null
 }
@@ -956,6 +957,10 @@ export interface PermissionState {
 }
 export interface PermissionStatePayload {
   automation: boolean
+  /**
+   * Screenshots may be sent to the cloud model
+   */
+  cloud: boolean
   phone: boolean
   screen_capture: boolean
 }
@@ -1038,6 +1043,7 @@ export interface ModelsPayload {
   selected: string | null
 }
 export interface ModelInfo {
+  cloud: boolean
   context_length: number | null
   name: string
   size_bytes: number
@@ -1148,6 +1154,10 @@ export interface AgentStep {
    * Since the previous step; null on step 1
    */
   screen_changed: boolean | null
+  /**
+   * Was the previous step's expected text found on screen? null = not checked
+   */
+  text_verified: boolean | null
   verification_note: string
 }
 /**
