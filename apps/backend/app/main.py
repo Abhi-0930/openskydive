@@ -1,40 +1,44 @@
 """Backend entry point. Run: uv run python -m app.main"""
 
-import ipaddress
 import logging
 import sys
 import threading
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
 
 from app import __version__
 from app.api import health, ws
-from app.config import Settings
+from app.config import Settings, _is_loopback
 from app.logging_setup import configure_logging
+from app.models.base import ModelProvider
+from app.models.ollama import OllamaProvider
 from app.perception.windows import enable_dpi_awareness
 
 log = logging.getLogger("openskydive")
 
 
-def create_app(settings: Settings) -> FastAPI:
-    app = FastAPI(title="OpenSkydive", version=__version__, docs_url=None, redoc_url=None)
+def create_app(settings: Settings, models: ModelProvider | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        yield
+        if isinstance(app.state.models, OllamaProvider):
+            await app.state.models.aclose()
+
+    app = FastAPI(
+        title="OpenSkydive", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan
+    )
     app.state.settings = settings
     app.state.started_at = time.monotonic()
     app.state.screen_capture_allowed = False  # explicit user grant required, never persisted
+    app.state.models = models or OllamaProvider(settings.ollama_url)
+    app.state.vision_model = settings.vision_model
     app.include_router(health.router)
     app.include_router(ws.router)
     return app
-
-
-def _is_loopback(host: str) -> bool:
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
 
 
 def _exit_when_stdin_closes(server: uvicorn.Server) -> None:
