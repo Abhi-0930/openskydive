@@ -3,8 +3,26 @@ import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen,
 import { BackendProcess, type BackendInfo } from './backend'
 
 const isDev = !app.isPackaged
-// shortcut: runs the backend from the source tree via uv; Phase 9 packaging replaces this path.
-const backend = new BackendProcess({ cwd: resolve(app.getAppPath(), '..', 'backend') })
+// Packaged: the PyInstaller-built backend in resources/backend, writing logs and downloaded speech
+// models to the per-user app data folder (Program Files is read-only). Development: uv from source.
+const userData = app.getPath('userData')
+const backend = new BackendProcess(
+  app.isPackaged
+    ? {
+        command: join(process.resourcesPath, 'backend', 'openskydive-backend.exe'),
+        args: [],
+        cwd: join(process.resourcesPath, 'backend'),
+        env: {
+          OPENSKYDIVE_LOG_DIR: join(userData, 'logs'),
+          OPENSKYDIVE_VOICE_DATA_DIR: join(userData, 'voice'),
+        },
+      }
+    : {
+        command: 'uv',
+        args: ['run', '--frozen', 'python', '-m', 'app.main'],
+        cwd: resolve(app.getAppPath(), '..', 'backend'),
+      },
+)
 let backendReady: Promise<BackendInfo> | null = null
 const STOP_SHORTCUT = 'Control+Alt+Escape' // shown in the UI as Ctrl+Alt+Esc
 // The backend's own-window guard finds the app by this exact title: never change one without the other.
