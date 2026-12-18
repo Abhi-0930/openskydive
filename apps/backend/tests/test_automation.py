@@ -142,6 +142,7 @@ def test_http_stop_needs_token_and_notifies_sessions(client: TestClient) -> None
             "screen_capture": False,
             "automation": False,
             "phone": False,
+            "cloud": False,
         }
 
 
