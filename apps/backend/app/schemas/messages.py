@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.agent.models import AgentAction, AgentStep
 from app.automation.actions import Action, ActionRecord, ActionStatus
 from app.models.base import ModelInfo
 from app.perception.capture import Monitor
@@ -157,6 +158,28 @@ class AutomationStop(_Envelope):
     payload: EmptyPayload = EmptyPayload()
 
 
+class TaskStartPayload(_Model):
+    instruction: str = Field(min_length=1, max_length=2000)
+    max_steps: int = Field(default=12, ge=1, le=30)
+
+
+class TaskStart(_Envelope):
+    """Start an agent task. Its id is this message's id; cancel with task.cancel."""
+
+    type: Literal["task.start"] = "task.start"
+    payload: TaskStartPayload
+
+
+class TaskConfirmReplyPayload(_Model):
+    request_id: str
+    approved: bool
+
+
+class TaskConfirmReply(_Envelope):
+    type: Literal["task.confirm.reply"] = "task.confirm.reply"
+    payload: TaskConfirmReplyPayload
+
+
 # --- server -> client -------------------------------------------------------------------------
 
 
@@ -253,6 +276,31 @@ class ActionResult(_Envelope):
     payload: ActionResultPayload
 
 
+class TaskStepPayload(_Model):
+    task_id: str
+    step: AgentStep
+
+
+class TaskStep(_Envelope):
+    type: Literal["task.step"] = "task.step"
+    payload: TaskStepPayload
+
+
+class TaskConfirmPayload(_Model):
+    task_id: str
+    request_id: str
+    actions: list[AgentAction]
+    reason: str = Field(description="What the agent expects these actions to do")
+    window: str | None = Field(description="Title of the window the actions are meant for")
+
+
+class TaskConfirm(_Envelope):
+    """The agent wants to run these actions; reply with task.confirm.reply within 2 minutes."""
+
+    type: Literal["task.confirm"] = "task.confirm"
+    payload: TaskConfirmPayload
+
+
 class ActionDonePayload(_Model):
     batch_id: str
     status: ActionStatus
@@ -335,7 +383,9 @@ ClientMessage = Annotated[
     | ModelSelect
     | VisionAsk
     | ActionRun
-    | AutomationStop,
+    | AutomationStop
+    | TaskStart
+    | TaskConfirmReply,
     Field(discriminator="type"),
 ]
 ServerMessage = Annotated[
@@ -350,7 +400,9 @@ ServerMessage = Annotated[
     | VisionDelta
     | VisionAnswer
     | ActionResult
-    | ActionDone,
+    | ActionDone
+    | TaskStep
+    | TaskConfirm,
     Field(discriminator="type"),
 ]
 
