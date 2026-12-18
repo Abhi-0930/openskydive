@@ -29,6 +29,7 @@ class FakeOllama:
         self.chat_delay_s = 0.0
         self.down = False
         self.tags_delay_s = 0.0
+        self.loads: list[dict[str, Any]] = []
 
     async def handler(self, request: httpx2.Request) -> httpx2.Response:
         if self.down:
@@ -45,6 +46,9 @@ class FakeOllama:
             }.get(name, ["completion", "tools"])
             info = {"general.architecture": "x", "x.context_length": 32768}
             return httpx2.Response(200, json={"capabilities": caps, "model_info": info})
+        if request.url.path == "/api/generate":
+            self.loads.append(json.loads(request.content))
+            return httpx2.Response(200, json={"done": True})
         if request.url.path == "/api/chat":
             self.chat_requests.append(json.loads(request.content))
             if self.chat_status != 200:
@@ -82,7 +86,7 @@ def until(ws: WebSocketTestSession, pred: Callable[[dict[str, Any]], bool]) -> d
 
 def select_vlm(ws: WebSocketTestSession) -> None:
     ws.send_json(msg("model.select", {"name": "vlm:3b"}))
-    assert ws.receive_json()["payload"]["selected"] == "vlm:3b"
+    assert until(ws, lambda m: m["type"] == "models")["payload"]["selected"] == "vlm:3b"
 
 
 def test_lists_models_with_reported_capabilities(vclient: TestClient) -> None:
@@ -145,11 +149,29 @@ def test_ask_streams_then_returns_structured_answer(
     req = ollama.chat_requests[0]
     assert req["model"] == "vlm:3b" and req["stream"] is True
     assert req["options"] == {"num_predict": 1024}  # runaway generation is capped
+    assert req["keep_alive"] == "30m"  # stays loaded between questions
+    assert ollama.loads == [{"model": "vlm:3b", "keep_alive": "30m"}]  # preloaded on select
     assert "think" not in req  # only sent to models that report thinking
     assert req["format"]["required"] == ["answer", "observations"]
     system, user = req["messages"]
     assert "untrusted" in system["content"]
     assert user["content"] == "What is open?" and len(user["images"]) == 1
+
+
+def test_follow_up_questions_carry_history(vclient: TestClient, ollama: FakeOllama) -> None:
+    ollama.chat_chunks = [json.dumps(ANSWER)]
+    with connect_authenticated(vclient) as ws:
+        grant(ws)
+        select_vlm(ws)
+        for q in ("What is open?", "And what theme?"):
+            ollama.chat_chunks = [json.dumps(ANSWER)]
+            ws.send_json(msg("vision.ask", {"question": q}, q))
+            until(ws, lambda m: m["type"] == "vision.answer")
+    second = ollama.chat_requests[1]["messages"]
+    assert [m["role"] for m in second] == ["system", "user", "assistant", "user"]
+    assert second[1] == {"role": "user", "content": "What is open?"}  # no old screenshot resent
+    assert second[2]["content"] == ANSWER["answer"]
+    assert second[3]["content"] == "And what theme?" and len(second[3]["images"]) == 1
 
 
 def test_non_json_output_falls_back_to_text(vclient: TestClient, ollama: FakeOllama) -> None:
