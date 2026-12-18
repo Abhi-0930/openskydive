@@ -9,12 +9,15 @@ import httpx2
 
 from app.models.base import ModelError, ModelInfo
 
+MAX_OUTPUT_TOKENS = 1024  # an agent decision is ~200-400 tokens, a vision answer less
+
 
 class OllamaProvider:
     def __init__(self, base_url: str, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         # Generation on CPU can take minutes; only connecting should fail fast.
         timeout = httpx2.Timeout(connect=3.0, read=300.0, write=30.0, pool=5.0)
         self._http = httpx2.AsyncClient(base_url=base_url, timeout=timeout, transport=transport)
+        self._thinking: dict[str, bool] = {}  # model -> reports the "thinking" capability
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -25,7 +28,15 @@ class OllamaProvider:
         shows = await asyncio.gather(
             *(self._get_json("POST", "/api/show", {"model": m["name"]}) for m in models)
         )
+        for m, show in zip(models, shows, strict=True):
+            self._thinking[m["name"]] = "thinking" in (show.get("capabilities") or [])
         return [_model_info(m, show) for m, show in zip(models, shows, strict=True)]
+
+    async def _is_thinking(self, model: str) -> bool:
+        if model not in self._thinking:
+            show = await self._get_json("POST", "/api/show", {"model": model})
+            self._thinking[model] = "thinking" in (show.get("capabilities") or [])
+        return self._thinking[model]
 
     async def chat_stream(
         self,
@@ -33,9 +44,18 @@ class OllamaProvider:
         messages: list[dict[str, Any]],
         json_schema: dict[str, Any] | None = None,
     ) -> AsyncIterator[str]:
-        body: dict[str, Any] = {"model": model, "messages": messages, "stream": True}
+        # Cap output: small models sometimes loop until the context fills (seen: 26 minutes).
+        body: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "stream": True,
+            "options": {"num_predict": MAX_OUTPUT_TOKENS},
+        }
         if json_schema is not None:
             body["format"] = json_schema  # Ollama constrains decoding to this schema
+        if await self._is_thinking(model):
+            # Hidden reasoning spends the output budget (and minutes on CPU) before any answer.
+            body["think"] = False
         try:
             async with self._http.stream("POST", "/api/chat", json=body) as res:
                 if res.status_code != 200:
