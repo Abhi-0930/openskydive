@@ -45,6 +45,25 @@ step. A larger model (for example `qwen3-vl:4b`) chooses actions better but is s
 - **Emergency stop:** **Ctrl+Alt+Esc** from anywhere, the **Stop** button, or moving the mouse into
   the top-left corner of the screen.
 
+## 4. Connect an Android phone (optional)
+
+1. Install Google's platform-tools once:
+   ```powershell
+   winget install Google.PlatformTools
+   ```
+2. On the phone, go to *Settings → About phone* and tap **Build number** 7 times. Then go to
+   *Settings → System → Developer options* and turn on **USB debugging**.
+3. Connect the USB cable and tap **Allow** on the phone. In OpenSkydive, open **Settings → Phone**
+   and click **Refresh**.
+4. Turn on **Allow phone control**. In the task box, pick the phone, or start the task with
+   *"On my phone, …"*.
+
+To connect over Wi-Fi (Android 11+), use **Settings → Phone → Connect over Wi-Fi** with the
+details from *Developer options → Wireless debugging → Pair device with pairing code*.
+
+The agent asks before opening apps or pressing Enter or Delete. It never types into password
+fields and never unlocks the phone. Some apps (banking, DRM) block screenshots.
+
 ## Where things are stored
 
 | What | Where |
