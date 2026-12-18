@@ -12,6 +12,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from app import __version__
+from app.android.adb import Adb
 from app.api import automation, health, ws
 from app.automation.executor import Executor
 from app.config import Settings, _is_loopback
@@ -44,6 +45,9 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     app.state.executor = Executor(settings.browser_headless)
     app.state.automation_lock = asyncio.Lock()
     app.state.sessions = set()
+    app.state.phone_allowed = False  # explicit user grant required, never persisted
+    app.state.adb = Adb(settings.adb_path)
+    app.state.phone_executors = {}
     voice_dir = settings.voice_data_dir
     app.state.recorder = Recorder()
     app.state.transcriber = Transcriber(
