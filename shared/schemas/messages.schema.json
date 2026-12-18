@@ -762,7 +762,8 @@
             "model_unsupported",
             "model_error",
             "busy",
-            "voice_error"
+            "voice_error",
+            "phone_error"
           ],
           "title": "Code",
           "type": "string"
@@ -1446,6 +1447,18 @@
           "default": null,
           "title": "Automation"
         },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phone"
+        },
         "screen_capture": {
           "anyOf": [
             {
@@ -1461,7 +1474,8 @@
       },
       "required": [
         "screen_capture",
-        "automation"
+        "automation",
+        "phone"
       ],
       "title": "PermissionSetPayload",
       "type": "object"
@@ -1507,6 +1521,10 @@
           "title": "Automation",
           "type": "boolean"
         },
+        "phone": {
+          "title": "Phone",
+          "type": "boolean"
+        },
         "screen_capture": {
           "title": "Screen Capture",
           "type": "boolean"
@@ -1514,9 +1532,630 @@
       },
       "required": [
         "screen_capture",
-        "automation"
+        "automation",
+        "phone"
       ],
       "title": "PermissionStatePayload",
+      "type": "object"
+    },
+    "PhoneActionRun": {
+      "additionalProperties": false,
+      "description": "Phone action console; results come back as action.result / action.done.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PhoneActionRunPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.action.run",
+          "default": "phone.action.run",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhoneActionRun",
+      "type": "object"
+    },
+    "PhoneActionRunPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "long_press": "#/$defs/PhoneLongPress",
+                "open_app": "#/$defs/PhoneOpenApp",
+                "press_key": "#/$defs/PhonePressKey",
+                "swipe": "#/$defs/PhoneSwipe",
+                "tap": "#/$defs/PhoneTap",
+                "type_text": "#/$defs/PhoneTypeText",
+                "wait": "#/$defs/Wait"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/PhoneTap"
+              },
+              {
+                "$ref": "#/$defs/PhoneLongPress"
+              },
+              {
+                "$ref": "#/$defs/PhoneSwipe"
+              },
+              {
+                "$ref": "#/$defs/PhoneTypeText"
+              },
+              {
+                "$ref": "#/$defs/PhonePressKey"
+              },
+              {
+                "$ref": "#/$defs/PhoneOpenApp"
+              },
+              {
+                "$ref": "#/$defs/Wait"
+              }
+            ]
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Actions",
+          "type": "array"
+        },
+        "serial": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Serial",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serial",
+        "actions"
+      ],
+      "title": "PhoneActionRunPayload",
+      "type": "object"
+    },
+    "PhoneCapture": {
+      "additionalProperties": false,
+      "description": "Screenshot plus element list of a phone (needs phone permission).",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PhoneSerialPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.capture",
+          "default": "phone.capture",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhoneCapture",
+      "type": "object"
+    },
+    "PhoneDevice": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "serial": {
+          "title": "Serial",
+          "type": "string"
+        },
+        "state": {
+          "description": "\"device\" = ready; \"unauthorized\" = tap Allow on the phone",
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serial",
+        "state",
+        "model"
+      ],
+      "title": "PhoneDevice",
+      "type": "object"
+    },
+    "PhoneDevices": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PhoneDevicesPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.devices",
+          "default": "phone.devices",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhoneDevices",
+      "type": "object"
+    },
+    "PhoneDevicesList": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.devices.list",
+          "default": "phone.devices.list",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhoneDevicesList",
+      "type": "object"
+    },
+    "PhoneDevicesPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "description": "False when adb is not installed",
+          "title": "Available",
+          "type": "boolean"
+        },
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/PhoneDevice"
+          },
+          "title": "Devices",
+          "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "available",
+        "error",
+        "devices"
+      ],
+      "title": "PhoneDevicesPayload",
+      "type": "object"
+    },
+    "PhoneElement": {
+      "additionalProperties": false,
+      "properties": {
+        "control_type": {
+          "title": "Control Type",
+          "type": "string"
+        },
+        "element_id": {
+          "title": "Element Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "password": {
+          "title": "Password",
+          "type": "boolean"
+        },
+        "resource_id": {
+          "title": "Resource Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "element_id",
+        "control_type",
+        "name",
+        "resource_id",
+        "password"
+      ],
+      "title": "PhoneElement",
+      "type": "object"
+    },
+    "PhoneFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PhoneFramePayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.frame",
+          "default": "phone.frame",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhoneFrame",
+      "type": "object"
+    },
+    "PhoneFramePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "description": "Base64 JPEG",
+          "title": "Data",
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/PhoneElement"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "front_app": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Front App"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "serial": {
+          "title": "Serial",
+          "type": "string"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "serial",
+        "width",
+        "height",
+        "data",
+        "front_app",
+        "elements"
+      ],
+      "title": "PhoneFramePayload",
+      "type": "object"
+    },
+    "PhoneLongPress": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "$ref": "#/$defs/ElementTarget"
+            }
+          ],
+          "title": "Target"
+        },
+        "type": {
+          "const": "long_press",
+          "default": "long_press",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "title": "PhoneLongPress",
+      "type": "object"
+    },
+    "PhoneOpenApp": {
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "maxLength": 200,
+          "pattern": "^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$",
+          "title": "Package",
+          "type": "string"
+        },
+        "type": {
+          "const": "open_app",
+          "default": "open_app",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "package"
+      ],
+      "title": "PhoneOpenApp",
+      "type": "object"
+    },
+    "PhonePair": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/PhonePairPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "phone.pair",
+          "default": "phone.pair",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "PhonePair",
+      "type": "object"
+    },
+    "PhonePairPayload": {
+      "additionalProperties": false,
+      "description": "Android 11+ Wireless debugging: 'Pair device with pairing code' shows these.",
+      "properties": {
+        "code": {
+          "pattern": "^\\d{6}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "connect_port": {
+          "description": "The port on the Wireless debugging page",
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Connect Port",
+          "type": "integer"
+        },
+        "host": {
+          "pattern": "^[\\w.:-]{1,100}$",
+          "title": "Host",
+          "type": "string"
+        },
+        "pair_port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Pair Port",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "host",
+        "pair_port",
+        "code",
+        "connect_port"
+      ],
+      "title": "PhonePairPayload",
+      "type": "object"
+    },
+    "PhonePressKey": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "back",
+            "home",
+            "recents",
+            "enter",
+            "delete",
+            "tab",
+            "escape"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "const": "press_key",
+          "default": "press_key",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key"
+      ],
+      "title": "PhonePressKey",
+      "type": "object"
+    },
+    "PhoneSerialPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "serial": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Serial",
+          "type": "string"
+        }
+      },
+      "required": [
+        "serial"
+      ],
+      "title": "PhoneSerialPayload",
+      "type": "object"
+    },
+    "PhoneSwipe": {
+      "additionalProperties": false,
+      "description": "Swipe across the middle of the screen; 'up' scrolls content down (like a finger flick).",
+      "properties": {
+        "direction": {
+          "enum": [
+            "up",
+            "down",
+            "left",
+            "right"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "type": {
+          "const": "swipe",
+          "default": "swipe",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "direction"
+      ],
+      "title": "PhoneSwipe",
+      "type": "object"
+    },
+    "PhoneTap": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "$ref": "#/$defs/ElementTarget"
+            }
+          ],
+          "title": "Target"
+        },
+        "type": {
+          "const": "tap",
+          "default": "tap",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "title": "PhoneTap",
+      "type": "object"
+    },
+    "PhoneTypeText": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "Plain ASCII; no line breaks",
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "type_text",
+          "default": "type_text",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "PhoneTypeText",
       "type": "object"
     },
     "Ping": {
@@ -2242,66 +2881,10 @@
       "additionalProperties": false,
       "properties": {
         "actions": {
+          "description": "Desktop or phone actions, as proposed",
           "items": {
-            "discriminator": {
-              "mapping": {
-                "browser_click": "#/$defs/BrowserClick",
-                "browser_navigate": "#/$defs/BrowserNavigate",
-                "browser_type": "#/$defs/BrowserType",
-                "click": "#/$defs/Click",
-                "double_click": "#/$defs/DoubleClick",
-                "focus_window": "#/$defs/FocusWindow",
-                "hotkey": "#/$defs/Hotkey",
-                "move_mouse": "#/$defs/MoveMouse",
-                "open_application": "#/$defs/OpenApplication",
-                "press_key": "#/$defs/PressKey",
-                "scroll": "#/$defs/Scroll",
-                "type_text": "#/$defs/TypeText",
-                "wait": "#/$defs/Wait"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/$defs/FocusWindow"
-              },
-              {
-                "$ref": "#/$defs/Click"
-              },
-              {
-                "$ref": "#/$defs/DoubleClick"
-              },
-              {
-                "$ref": "#/$defs/MoveMouse"
-              },
-              {
-                "$ref": "#/$defs/Scroll"
-              },
-              {
-                "$ref": "#/$defs/TypeText"
-              },
-              {
-                "$ref": "#/$defs/PressKey"
-              },
-              {
-                "$ref": "#/$defs/Hotkey"
-              },
-              {
-                "$ref": "#/$defs/Wait"
-              },
-              {
-                "$ref": "#/$defs/OpenApplication"
-              },
-              {
-                "$ref": "#/$defs/BrowserNavigate"
-              },
-              {
-                "$ref": "#/$defs/BrowserClick"
-              },
-              {
-                "$ref": "#/$defs/BrowserType"
-              }
-            ]
+            "additionalProperties": true,
+            "type": "object"
           },
           "title": "Actions",
           "type": "array"
@@ -2328,7 +2911,7 @@
               "type": "null"
             }
           ],
-          "description": "Title of the window the actions are meant for",
+          "description": "The window (desktop) or phone the actions are for",
           "title": "Window"
         }
       },
@@ -2496,6 +3079,13 @@
     "TaskStartPayload": {
       "additionalProperties": false,
       "properties": {
+        "device": {
+          "default": "desktop",
+          "description": "\"desktop\" or a phone serial",
+          "maxLength": 100,
+          "title": "Device",
+          "type": "string"
+        },
         "instruction": {
           "maxLength": 2000,
           "minLength": 1,
@@ -2512,7 +3102,8 @@
       },
       "required": [
         "instruction",
-        "max_steps"
+        "max_steps",
+        "device"
       ],
       "title": "TaskStartPayload",
       "type": "object"
@@ -3360,6 +3951,10 @@
           "models.list": "#/$defs/ModelsList",
           "monitors.list": "#/$defs/MonitorsList",
           "permission.set": "#/$defs/PermissionSet",
+          "phone.action.run": "#/$defs/PhoneActionRun",
+          "phone.capture": "#/$defs/PhoneCapture",
+          "phone.devices.list": "#/$defs/PhoneDevicesList",
+          "phone.pair": "#/$defs/PhonePair",
           "ping": "#/$defs/Ping",
           "screen.capture": "#/$defs/ScreenCapture",
           "screen.stream.start": "#/$defs/ScreenStreamStart",
@@ -3444,6 +4039,18 @@
         },
         {
           "$ref": "#/$defs/VoiceStopSpeaking"
+        },
+        {
+          "$ref": "#/$defs/PhoneDevicesList"
+        },
+        {
+          "$ref": "#/$defs/PhonePair"
+        },
+        {
+          "$ref": "#/$defs/PhoneCapture"
+        },
+        {
+          "$ref": "#/$defs/PhoneActionRun"
         }
       ],
       "title": "Client"
@@ -3457,6 +4064,8 @@
           "models": "#/$defs/Models",
           "monitors": "#/$defs/Monitors",
           "permission.state": "#/$defs/PermissionState",
+          "phone.devices": "#/$defs/PhoneDevices",
+          "phone.frame": "#/$defs/PhoneFrame",
           "pong": "#/$defs/Pong",
           "screen.changed": "#/$defs/ScreenChanged",
           "screen.frame": "#/$defs/ScreenFrame",
@@ -3530,6 +4139,12 @@
         },
         {
           "$ref": "#/$defs/TaskThinking"
+        },
+        {
+          "$ref": "#/$defs/PhoneDevices"
+        },
+        {
+          "$ref": "#/$defs/PhoneFrame"
         }
       ],
       "title": "Server"
