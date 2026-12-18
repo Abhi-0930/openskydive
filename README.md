@@ -7,7 +7,9 @@ result of each step. Local models first (Ollama); cloud providers optional.
 > **Install:** download the Windows installer from [Releases](https://github.com/Abhi-0930/openskydive/releases)
 > and follow [docs/INSTALL.md](docs/INSTALL.md). The sections below are for building from source.
 >
-> **Status: Phase 9 (packaging) complete.**
+> **Status: Phase 10 (Android phone control).** Connect an Android phone over USB or Wi-Fi
+> (ADB) and give it tasks: "On my phone, open the calculator". The phone uses the same agent loop and safety rules as the desktop.
+> Phase 9 (packaging) complete.
 > Phase 8 (desktop experience): A frameless window with Assistant, Activity, Settings and
 > Tools views, a compact always-on-top floating bar, and a system tray icon. Closing hides to the tray;
 > quit from the tray menu.
@@ -182,6 +184,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 7. **Real-time**: event-driven perception, streaming progress, lower latency, voice interruption. ✅
 8. **Desktop experience**: floating assistant, system tray, settings, conversation history, activity timeline, permission controls. ✅
 9. **Packaging**: standalone backend, Windows installer, first-run model download, self-check, release workflow. ✅
+10. **Android phone control**: ADB connection (USB or wireless pairing), phone screenshots and elements, allowlisted phone actions, the same agent loop, a separate permission. ✅
 
 ## License
 
