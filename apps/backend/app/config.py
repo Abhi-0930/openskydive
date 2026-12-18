@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     whisper_language: str | None = "en"  # None = auto-detect (multilingual models only)
     piper_voice: str = "en_US-lessac-medium"
 
+    # Optional cloud model (Claude). Empty = not offered. It is used only when chosen AND the
+    # "cloud" permission is on; credentials come from ANTHROPIC_API_KEY or `ant auth login`.
+    cloud_model: str = "claude-opus-5-5"
+
     # Android phone control through Google's adb (winget install Google.PlatformTools).
     adb_path: str = "adb"
 
