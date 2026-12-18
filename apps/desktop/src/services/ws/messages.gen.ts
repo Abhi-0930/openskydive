@@ -16,6 +16,8 @@ export interface Protocol {
     | ModelsList
     | ModelSelect
     | VisionAsk
+    | ActionRun
+    | AutomationStop
   server:
     | Welcome
     | Pong
@@ -27,6 +29,8 @@ export interface Protocol {
     | Models
     | VisionDelta
     | VisionAnswer
+    | ActionResult
+    | ActionDone
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -76,8 +80,12 @@ export interface PermissionSet {
   ts: number
   type: 'permission.set'
 }
+/**
+ * Fields left null are unchanged.
+ */
 export interface PermissionSetPayload {
-  screen_capture: boolean
+  automation: boolean | null
+  screen_capture: boolean | null
 }
 export interface MonitorsList {
   id: string
@@ -173,6 +181,208 @@ export interface VisionAskPayload {
   monitor: number
   question: string
 }
+/**
+ * Run actions in order; stops at the first one that does not succeed.
+ */
+export interface ActionRun {
+  id: string
+  payload: ActionRunPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'action.run'
+}
+export interface ActionRunPayload {
+  /**
+   * @minItems 1
+   * @maxItems 50
+   */
+  actions: [
+    (
+      | CaptureScreen
+      | GetActiveWindow
+      | ListWindows
+      | InspectUiElements
+      | FocusWindow
+      | Click
+      | DoubleClick
+      | MoveMouse
+      | Scroll
+      | TypeText
+      | PressKey
+      | Hotkey
+      | Wait
+      | OpenApplication
+      | BrowserNavigate
+      | BrowserClick
+      | BrowserType
+    ),
+    ...(
+      | CaptureScreen
+      | GetActiveWindow
+      | ListWindows
+      | InspectUiElements
+      | FocusWindow
+      | Click
+      | DoubleClick
+      | MoveMouse
+      | Scroll
+      | TypeText
+      | PressKey
+      | Hotkey
+      | Wait
+      | OpenApplication
+      | BrowserNavigate
+      | BrowserClick
+      | BrowserType
+    )[]
+  ]
+}
+export interface CaptureScreen {
+  max_width: number
+  monitor: number
+  type: 'capture_screen'
+}
+export interface GetActiveWindow {
+  type: 'get_active_window'
+}
+export interface ListWindows {
+  type: 'list_windows'
+}
+export interface InspectUiElements {
+  max_depth: number
+  max_elements: number
+  type: 'inspect_ui_elements'
+  /**
+   * Default: foreground window
+   */
+  window_handle: number | null
+}
+export interface FocusWindow {
+  title_contains: string | null
+  type: 'focus_window'
+  window_handle: number | null
+}
+export interface Click {
+  button: 'left' | 'right' | 'middle'
+  target: Point | ElementTarget
+  type: 'click'
+}
+export interface Point {
+  x: number
+  y: number
+}
+/**
+ * An element from this session's latest inspect_ui_elements result.
+ */
+export interface ElementTarget {
+  element_id: number
+}
+export interface DoubleClick {
+  target: Point | ElementTarget
+  type: 'double_click'
+}
+export interface MoveMouse {
+  type: 'move_mouse'
+  x: number
+  y: number
+}
+export interface Scroll {
+  /**
+   * Wheel notches; positive scrolls up
+   */
+  amount: number
+  /**
+   * Default: current cursor position
+   */
+  target: Point | null
+  type: 'scroll'
+}
+export interface TypeText {
+  text: string
+  type: 'type_text'
+}
+export interface PressKey {
+  key:
+    | 'enter'
+    | 'tab'
+    | 'esc'
+    | 'backspace'
+    | 'delete'
+    | 'space'
+    | 'insert'
+    | 'up'
+    | 'down'
+    | 'left'
+    | 'right'
+    | 'home'
+    | 'end'
+    | 'pageup'
+    | 'pagedown'
+    | 'f1'
+    | 'f2'
+    | 'f3'
+    | 'f4'
+    | 'f5'
+    | 'f6'
+    | 'f7'
+    | 'f8'
+    | 'f9'
+    | 'f10'
+    | 'f11'
+    | 'f12'
+  presses: number
+  type: 'press_key'
+}
+export interface Hotkey {
+  /**
+   * e.g. ["ctrl", "s"]
+   *
+   * @minItems 2
+   * @maxItems 4
+   */
+  keys: [string, string] | [string, string, string] | [string, string, string, string]
+  type: 'hotkey'
+}
+export interface Wait {
+  seconds: number
+  type: 'wait'
+}
+export interface OpenApplication {
+  name: 'notepad' | 'calculator' | 'paint' | 'explorer' | 'edge'
+  type: 'open_application'
+}
+export interface BrowserNavigate {
+  type: 'browser_navigate'
+  url: string
+}
+export interface BrowserClick {
+  /**
+   * Playwright selector
+   */
+  selector: string
+  type: 'browser_click'
+}
+export interface BrowserType {
+  selector: string
+  submit: boolean
+  text: string
+  type: 'browser_type'
+}
+/**
+ * Emergency stop: abort running actions and revoke the automation permission.
+ */
+export interface AutomationStop {
+  id: string
+  payload: EmptyPayload4
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'automation.stop'
+}
+export interface EmptyPayload4 {}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -253,6 +463,7 @@ export interface PermissionState {
   type: 'permission.state'
 }
 export interface PermissionStatePayload {
+  automation: boolean
   screen_capture: boolean
 }
 export interface Monitors {
@@ -303,6 +514,7 @@ export interface ScreenFramePayload {
   width: number
 }
 export interface ActiveWindow {
+  handle: number
   height: number
   left: number
   process_id: number
@@ -372,4 +584,45 @@ export interface VisionAnswerPayload {
   model: string
   observations: string[]
   request_id: string
+}
+export interface ActionResult {
+  id: string
+  payload: ActionResultPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'action.result'
+}
+export interface ActionResultPayload {
+  batch_id: string
+  record: ActionRecord
+}
+export interface ActionRecord {
+  duration_ms: number
+  error: string | null
+  id: string
+  result: {
+    [k: string]: unknown
+  } | null
+  risk: 'read' | 'input' | 'launch'
+  /**
+   * Unix epoch milliseconds
+   */
+  started_at: number
+  status: 'succeeded' | 'failed' | 'stopped'
+  type: string
+}
+export interface ActionDone {
+  id: string
+  payload: ActionDonePayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'action.done'
+}
+export interface ActionDonePayload {
+  batch_id: string
+  status: 'succeeded' | 'failed' | 'stopped'
 }
