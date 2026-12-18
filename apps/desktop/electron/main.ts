@@ -1,11 +1,12 @@
 import { join, resolve } from 'node:path'
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, shell } from 'electron'
 import { BackendProcess, type BackendInfo } from './backend'
 
 const isDev = !app.isPackaged
 // shortcut: runs the backend from the source tree via uv; Phase 9 packaging replaces this path.
 const backend = new BackendProcess({ cwd: resolve(app.getAppPath(), '..', 'backend') })
 let backendReady: Promise<BackendInfo> | null = null
+const STOP_SHORTCUT = 'Control+Alt+Escape' // shown in the UI as Ctrl+Alt+Esc
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -54,12 +55,17 @@ void app.whenReady().then(() => {
   backendReady = backend.start()
   backendReady.catch((err: unknown) => console.error(`[backend] failed to start: ${String(err)}`))
   createWindow()
+  // Works even when another app has focus: that is exactly when automation is running.
+  if (!globalShortcut.register(STOP_SHORTCUT, () => void backend.stopAutomation())) {
+    console.error(`Could not register emergency stop shortcut ${STOP_SHORTCUT}`)
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
 
 app.on('window-all-closed', () => app.quit())
+app.on('will-quit', () => globalShortcut.unregisterAll())
 
 let quitting = false
 app.on('before-quit', (e) => {
