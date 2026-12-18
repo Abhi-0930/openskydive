@@ -1,3 +1,4 @@
+import { AutomationPanel } from './features/automation/AutomationPanel'
 import { ConnectionStatus } from './features/connection/ConnectionStatus'
 import { useBackendConnection } from './features/connection/useBackendConnection'
 import { ScreenPanel } from './features/screen/ScreenPanel'
@@ -13,6 +14,7 @@ export function App() {
         <>
           <ScreenPanel client={client} />
           <VisionPanel client={client} />
+          <AutomationPanel client={client} />
         </>
       )}
     </main>
