@@ -27,6 +27,10 @@ export interface Protocol {
     | VoiceListenStop
     | VoiceSpeak
     | VoiceStopSpeaking
+    | PhoneDevicesList
+    | PhonePair
+    | PhoneCapture
+    | PhoneActionRun
   server:
     | Welcome
     | Pong
@@ -47,6 +51,8 @@ export interface Protocol {
     | VoiceTranscript
     | ScreenChanged
     | TaskThinking
+    | PhoneDevices
+    | PhoneFrame
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -101,6 +107,7 @@ export interface PermissionSet {
  */
 export interface PermissionSetPayload {
   automation: boolean | null
+  phone: boolean | null
   screen_capture: boolean | null
 }
 export interface MonitorsList {
@@ -438,6 +445,10 @@ export interface TaskStart {
   type: 'task.start'
 }
 export interface TaskStartPayload {
+  /**
+   * "desktop" or a phone serial
+   */
+  device: string
   instruction: string
   max_steps: number
 }
@@ -518,6 +529,350 @@ export interface VoiceStopSpeaking {
   type: 'voice.stop_speaking'
 }
 export interface EmptyPayload8 {}
+export interface PhoneDevicesList {
+  id: string
+  payload: EmptyPayload9
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.devices.list'
+}
+export interface EmptyPayload9 {}
+export interface PhonePair {
+  id: string
+  payload: PhonePairPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.pair'
+}
+/**
+ * Android 11+ Wireless debugging: 'Pair device with pairing code' shows these.
+ */
+export interface PhonePairPayload {
+  code: string
+  /**
+   * The port on the Wireless debugging page
+   */
+  connect_port: number
+  host: string
+  pair_port: number
+}
+/**
+ * Screenshot plus element list of a phone (needs phone permission).
+ */
+export interface PhoneCapture {
+  id: string
+  payload: PhoneSerialPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.capture'
+}
+export interface PhoneSerialPayload {
+  serial: string
+}
+/**
+ * Phone action console; results come back as action.result / action.done.
+ */
+export interface PhoneActionRun {
+  id: string
+  payload: PhoneActionRunPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.action.run'
+}
+export interface PhoneActionRunPayload {
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  actions:
+    | [PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+    | [
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait,
+        PhoneTap | PhoneLongPress | PhoneSwipe | PhoneTypeText | PhonePressKey | PhoneOpenApp | Wait
+      ]
+  serial: string
+}
+export interface PhoneTap {
+  target: Point | ElementTarget
+  type: 'tap'
+}
+export interface PhoneLongPress {
+  target: Point | ElementTarget
+  type: 'long_press'
+}
+/**
+ * Swipe across the middle of the screen; 'up' scrolls content down (like a finger flick).
+ */
+export interface PhoneSwipe {
+  direction: 'up' | 'down' | 'left' | 'right'
+  type: 'swipe'
+}
+export interface PhoneTypeText {
+  /**
+   * Plain ASCII; no line breaks
+   */
+  text: string
+  type: 'type_text'
+}
+export interface PhonePressKey {
+  key: 'back' | 'home' | 'recents' | 'enter' | 'delete' | 'tab' | 'escape'
+  type: 'press_key'
+}
+export interface PhoneOpenApp {
+  package: string
+  type: 'open_app'
+}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -569,6 +924,7 @@ export interface ErrorPayload {
     | 'model_error'
     | 'busy'
     | 'voice_error'
+    | 'phone_error'
   message: string
   reply_to: string | null
 }
@@ -600,6 +956,7 @@ export interface PermissionState {
 }
 export interface PermissionStatePayload {
   automation: boolean
+  phone: boolean
   screen_capture: boolean
 }
 export interface Monitors {
@@ -806,21 +1163,12 @@ export interface TaskConfirm {
   type: 'task.confirm'
 }
 export interface TaskConfirmPayload {
-  actions: (
-    | FocusWindow
-    | Click
-    | DoubleClick
-    | MoveMouse
-    | Scroll
-    | TypeText
-    | PressKey
-    | Hotkey
-    | Wait
-    | OpenApplication
-    | BrowserNavigate
-    | BrowserClick
-    | BrowserType
-  )[]
+  /**
+   * Desktop or phone actions, as proposed
+   */
+  actions: {
+    [k: string]: unknown
+  }[]
   /**
    * What the agent expects these actions to do
    */
@@ -828,7 +1176,7 @@ export interface TaskConfirmPayload {
   request_id: string
   task_id: string
   /**
-   * Title of the window the actions are meant for
+   * The window (desktop) or phone the actions are for
    */
   window: string | null
 }
@@ -919,4 +1267,56 @@ export interface TaskThinkingPayload {
    */
   chars: number
   task_id: string
+}
+export interface PhoneDevices {
+  id: string
+  payload: PhoneDevicesPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.devices'
+}
+export interface PhoneDevicesPayload {
+  /**
+   * False when adb is not installed
+   */
+  available: boolean
+  devices: PhoneDevice[]
+  error: string | null
+}
+export interface PhoneDevice {
+  model: string
+  serial: string
+  /**
+   * "device" = ready; "unauthorized" = tap Allow on the phone
+   */
+  state: string
+}
+export interface PhoneFrame {
+  id: string
+  payload: PhoneFramePayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'phone.frame'
+}
+export interface PhoneFramePayload {
+  /**
+   * Base64 JPEG
+   */
+  data: string
+  elements: PhoneElement[]
+  front_app: string | null
+  height: number
+  serial: string
+  width: number
+}
+export interface PhoneElement {
+  control_type: string
+  element_id: number
+  name: string
+  password: boolean
+  resource_id: string
 }
