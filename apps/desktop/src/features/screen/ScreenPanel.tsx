@@ -15,13 +15,19 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
   const [live, setLive] = useState(false)
   const [frame, setFrame] = useState<ScreenFramePayload | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [watching, setWatching] = useState(false)
+  const [lastChange, setLastChange] = useState<{ window: string | null; at: number } | null>(null)
 
   useEffect(() => {
     const off = client.onMessage((msg) => {
       if (msg.type === 'permission.state') {
         setAllowed(msg.payload.screen_capture)
-        if (!msg.payload.screen_capture) setLive(false)
+        if (!msg.payload.screen_capture) {
+          setLive(false)
+          setWatching(false)
+        }
       } else if (msg.type === 'monitors') setMonitors(msg.payload.monitors)
+      else if (msg.type === 'screen.changed') setLastChange({ window: msg.payload.active_window, at: msg.payload.captured_at })
       else if (msg.type === 'screen.frame') {
         setFrame(msg.payload)
         setError(null)
@@ -94,6 +100,28 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
           {live ? 'Stop live' : 'Start live'}
         </button>
       </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={watching}
+          disabled={!allowed}
+          onChange={(e) => {
+            setWatching(e.target.checked)
+            client.send(
+              e.target.checked
+                ? { ...envelope('screen.watch.start'), payload: { monitor, interval_ms: 1000 } }
+                : { ...envelope('screen.watch.stop'), payload: {} },
+            )
+          }}
+        />
+        Watch for changes (no images or model calls)
+      </label>
+      {watching && lastChange && (
+        <p className="text-xs text-zinc-500">
+          Changed at {new Date(lastChange.at).toLocaleTimeString()} · Active: {lastChange.window ?? 'none'}
+        </p>
+      )}
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {frame && (
