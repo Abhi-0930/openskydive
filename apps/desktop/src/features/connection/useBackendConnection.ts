@@ -5,7 +5,7 @@ const STARTING: ConnectionState = { status: 'connecting', session: null, lastErr
 const noopSubscribe = () => () => {}
 
 /** Starts the backend connection for the lifetime of the component and exposes its state. */
-export function useBackendConnection(): ConnectionState {
+export function useBackendConnection(): { state: ConnectionState; client: BackendClient | null } {
   const [client, setClient] = useState<BackendClient | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
 
@@ -28,5 +28,5 @@ export function useBackendConnection(): ConnectionState {
   }, [])
 
   const state = useSyncExternalStore(client?.subscribe ?? noopSubscribe, client?.getState ?? (() => STARTING))
-  return startError ? { ...STARTING, status: 'failed', lastError: startError } : state
+  return { state: startError ? { ...STARTING, status: 'failed', lastError: startError } : state, client }
 }
