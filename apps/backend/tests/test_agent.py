@@ -58,6 +58,9 @@ class ScriptedModel:
     async def list_models(self) -> list[ModelInfo]:
         return [ModelInfo("scripted", 1, True, False, 4096)]
 
+    async def load(self, model: str) -> None:
+        pass
+
     async def chat_stream(
         self, model: str, messages: list[dict[str, Any]], json_schema: dict[str, Any] | None = None
     ) -> AsyncIterator[str]:
@@ -95,7 +98,13 @@ def make_agent(
     permitted: str | None = None,
     confirm_mode: str = "risky",
 ) -> tuple[Agent, dict[str, Any]]:
-    log: dict[str, Any] = {"steps": [], "progress": [], "confirms": []}
+    log: dict[str, Any] = {
+        "steps": [],
+        "progress": [],
+        "confirms": [],
+        "settles": 0,
+        "thinking": [],
+    }
     shades = iter(range(0, 255, 50))  # every observation differs => "screen changed"
 
     async def observe() -> Observation:
@@ -111,6 +120,12 @@ def make_agent(
     async def progress(text: str) -> None:
         log["progress"].append(text)
 
+    async def settle() -> None:
+        log["settles"] += 1
+
+    async def thinking(chars: int) -> None:
+        log["thinking"].append(chars)
+
     agent = Agent(
         model,
         "scripted",
@@ -121,6 +136,8 @@ def make_agent(
         permitted=lambda: permitted,
         confirm_mode=confirm_mode,  # type: ignore[arg-type]
         observe=observe,
+        settle=settle,
+        emit_thinking=thinking,
     )
     return agent, log
 
@@ -140,6 +157,28 @@ async def test_completes_and_verifies_with_history(executor: Executor) -> None:
     assert "Screen changed since the last step: yes." in prompt2
     assert "untrusted" in model.calls[0][0]["content"]
     assert "0: Button 'OK'" in model.calls[0][1]["content"]
+
+
+async def test_settles_before_each_later_look(executor: Executor) -> None:
+    model = ScriptedModel(
+        [decision([WAIT]), decision([WAIT], ok=True), decision(done=True, ok=True)]
+    )
+    agent, log = make_agent(model, executor)
+    assert (await agent.run(Task("t", "x", 5)))[0] == "succeeded"
+    assert log["settles"] == 2  # not before step 1, then before steps 2 and 3
+
+
+async def test_streams_thinking_progress(executor: Executor) -> None:
+    class Slow(ScriptedModel):
+        async def chat_stream(self, *args: Any, **kwargs: Any) -> AsyncIterator[str]:
+            reply = self.replies.pop(0)
+            for i in range(0, len(reply), 20):
+                await asyncio.sleep(0.1)
+                yield reply[i : i + 20]
+
+    agent, log = make_agent(Slow([decision(done=True)]), executor)
+    assert (await agent.run(Task("t", "x", 2)))[0] == "succeeded"
+    assert log["thinking"] and log["thinking"] == sorted(log["thinking"])  # growing counts
 
 
 async def test_gives_up_after_consecutive_failures(executor: Executor) -> None:
