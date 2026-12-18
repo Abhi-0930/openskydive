@@ -45,6 +45,11 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await expect(task.getByPlaceholder('Allow computer control first')).toBeVisible()
   await expect(task.getByRole('button', { name: 'Start task' })).toBeDisabled()
 
+  // Phase 6: the voice bar lists microphones (holding talk is not exercised: it opens the mic).
+  const voice = window.getByRole('region', { name: 'Voice' })
+  await expect(voice.getByRole('button', { name: 'Hold to talk' })).toBeVisible()
+  await expect.poll(() => voice.getByRole('combobox', { name: 'Microphone' }).locator('option').count()).toBeGreaterThan(1)
+
   // The renderer's sandbox: no Node globals.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
 
