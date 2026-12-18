@@ -35,6 +35,19 @@ In OpenSkydive, open **Settings → Model** and pick it.
 On a laptop without a supported GPU, expect about 1 minute per question and 1–4 minutes per agent
 step. A larger model (for example `qwen3-vl:4b`) chooses actions better but is slower without a GPU.
 
+### Optional: the cloud model (Claude)
+
+Without a GPU, local models take minutes per step. Claude from Anthropic answers in seconds and
+handles multi-step tasks much better. It's paid per use on your Anthropic account, and
+screenshots are sent to Anthropic when you use it.
+
+1. Sign in once. The easiest way is Anthropic's `ant` CLI: run `ant auth login`. It opens a browser
+   to sign in to the Claude Console (a separate account from claude.ai) and doesn't need an API
+   key. Alternatively, create an API key in the Console and set it as the `ANTHROPIC_API_KEY`
+   environment variable.
+2. Restart OpenSkydive. In **Settings → Model**, pick `claude-opus-5-5 (cloud · Anthropic)` and
+   turn on **Allow sending screenshots to the cloud model**. That consent resets every launch.
+
 ## 3. First run
 
 - **Permissions:** in **Settings**, turn on **Allow screen capture** and, if you want the agent to
