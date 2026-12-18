@@ -26,19 +26,21 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def set_allowed(state: Any, allowed: bool) -> None:
-    state.automation_allowed = allowed
+async def set_allowed(state: Any, allowed: bool, what: str = "automation") -> None:
+    """Grant or revoke computer control ("automation") or phone control ("phone")."""
+    setattr(state, f"{what}_allowed", allowed)
     executor: Executor = state.executor
     if allowed:
-        executor.stop_event.clear()
-    else:
-        executor.stop_event.set()  # revoking also stops whatever is running
-    log.info("Automation permission %s", "granted" if allowed else "revoked")
+        executor.stop_event.clear()  # re-enabling clears an earlier emergency stop
+    elif what == "automation":
+        executor.stop_event.set()  # stops desktop and phone (revoking phone stops only the phone)
+    log.info("%s permission %s", what.capitalize(), "granted" if allowed else "revoked")
 
 
 async def emergency_stop(state: Any) -> None:
     log.warning("Emergency stop")
     await set_allowed(state, False)
+    state.phone_allowed = False  # stops the phone too
     await permissions.broadcast(state)
 
 
