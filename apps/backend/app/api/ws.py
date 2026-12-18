@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from app import __version__
 from app.api.screen import ScreenSession
+from app.api.vision import VisionSession
 from app.config import Settings
 from app.schemas.messages import (
     PROTOCOL_VERSION,
@@ -17,6 +18,8 @@ from app.schemas.messages import (
     ErrorCode,
     ErrorPayload,
     Hello,
+    ModelSelect,
+    ModelsList,
     MonitorsList,
     PermissionSet,
     Ping,
@@ -27,6 +30,7 @@ from app.schemas.messages import (
     ScreenStreamStop,
     ServerError,
     TaskCancel,
+    VisionAsk,
     Welcome,
     WelcomePayload,
     client_message_adapter,
@@ -94,13 +98,17 @@ async def _handshake(ws: WebSocket, settings: Settings) -> None:
 
 
 async def _handle(
-    send: Callable[[BaseModel], Awaitable[None]], screen: ScreenSession, msg: ClientMessage
+    send: Callable[[BaseModel], Awaitable[None]],
+    screen: ScreenSession,
+    vision: VisionSession,
+    msg: ClientMessage,
 ) -> None:
     if isinstance(msg, Ping):
         await send(Pong(payload=PongPayload(ping_id=msg.id)))
     elif isinstance(msg, TaskCancel):
-        # No task engine yet (Phase 5); report honestly instead of pretending to cancel.
-        await send(_error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
+        # Only vision questions are cancellable until the Phase 5 task engine exists.
+        if not await vision.cancel(msg.payload.task_id):
+            await send(_error("unknown_task", f"No task {msg.payload.task_id!r}", msg.id))
     elif isinstance(msg, Hello):
         await send(_error("already_authenticated", "Session already authenticated", msg.id))
     elif isinstance(msg, PermissionSet):
@@ -116,6 +124,12 @@ async def _handle(
             await send(_error("permission_denied", "Screen capture is not allowed", msg.id))
     elif isinstance(msg, ScreenStreamStop):
         screen.stop_stream()
+    elif isinstance(msg, ModelsList):
+        vision.spawn(vision.send_models())
+    elif isinstance(msg, ModelSelect):
+        vision.spawn(vision.select(msg.payload.name, msg.id))
+    elif isinstance(msg, VisionAsk):
+        await vision.ask(msg)
 
 
 @router.websocket("/ws")
@@ -157,6 +171,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
             await _send(ws, msg)
 
     screen = ScreenSession(send, ws.app.state)
+    vision = VisionSession(send, ws.app.state, screen)
     await screen.send_permission_state()
     try:
         while True:
@@ -166,8 +181,9 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 # Report only the error count; message content may be private.
                 await send(_error("invalid_message", f"{e.error_count()} validation errors"))
                 continue
-            await _handle(send, screen, msg)
+            await _handle(send, screen, vision, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
         screen.stop_stream()
+        vision.close()
