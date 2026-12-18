@@ -7,6 +7,7 @@ the action allowlist (decision model), the rules for asking the user, and the pr
 import asyncio
 import base64
 import io
+import re
 import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -45,8 +46,13 @@ from app.perception.watch import changed, thumbnail_of, wait_until_settled
 from app.perception.windows import get_active_window
 
 _RULES = """- First judge the previous step: does the screenshot now show what it expected?
-- Then propose the next 0-3 actions toward the task. Prefer {"element_id": n} targets from the
-  element list; use {"x", "y"} screenshot pixel coordinates only when no element fits.
+- Then propose the next 0-5 actions toward the task. Batch them when you are confident (for
+  example all the key presses for a number). Prefer {"element_id": n} targets from the element
+  list; use {"x", "y"} screenshot pixel coordinates only when no element fits.
+- Put the exact short text the screen should show afterwards in "expected_text" (for example a
+  result like "42"); it is checked against the screen. Leave it empty if there is none.
+- If an app may still hold earlier input (a calculator display, a filled form), clear it first.
+- Before setting "done", read the result from the element list or screenshot to confirm it.
 - If a step failed, try a different approach instead of repeating it.
 - Set "done" only when the screenshot visibly shows the task is complete.
 - Set "consequential" if the actions send, post, delete, buy, call, or cannot be undone.
@@ -67,7 +73,8 @@ Rules:
 Example first step for the task "Open Paint":
 {{"previous_step_succeeded": null, "verification_note": "Paint is not open yet", "done": false,
  "final_message": "", "plan": ["open Paint"], "actions": [{{"type": "open_application",
- "name": "paint"}}], "expectation": "A Paint window is open", "consequential": false}}"""
+ "name": "paint"}}], "expectation": "A Paint window is open", "expected_text": "Paint",
+ "consequential": false}}"""
 
 PHONE_PROMPT = f"""You are OpenSkydive, an assistant that operates the user's Android phone.
 Each turn you get the task, a screenshot of the phone, the app in front, the apps on the home
@@ -83,7 +90,7 @@ Example first step for the task "Open the calculator":
 {{"previous_step_succeeded": null, "verification_note": "The home screen is showing", "done": false,
  "final_message": "", "plan": ["open the calculator app"], "actions": [{{"type": "open_app",
  "package": "com.google.android.calculator"}}], "expectation": "The calculator app is open",
- "consequential": false}}"""
+ "expected_text": "", "consequential": false}}"""
 
 
 @dataclass
@@ -195,12 +202,15 @@ class PhoneTarget:
     system_prompt = PHONE_PROMPT
     decision_model: type[AgentDecision] = PhoneDecision
 
-    def __init__(self, executor: PhoneExecutor, name: str, image_height: int = 720) -> None:
+    def __init__(
+        self, executor: PhoneExecutor, name: str, instruction: str = "", image_height: int = 720
+    ) -> None:
         self._executor = executor
         self._phone = executor.phone
         self.name = name
         self.stop_event = executor.stop_event
         self._image_height = image_height
+        self._instruction = instruction
         self._apps: list[str] | None = None
 
     async def observe(self) -> Observation:
@@ -220,7 +230,7 @@ class PhoneTarget:
             screen=Monitor(0, 0, 0, width, height),
             active=front,
             context=[
-                "Apps on the home screen: " + ", ".join(self._apps),
+                apps_line(self._apps, self._instruction),
                 *(
                     []
                     if found is not None
@@ -260,6 +270,16 @@ class PhoneTarget:
             *obs.context,
             "Elements on screen (element_id: type 'text'):",
         ]
+
+
+def apps_line(apps: list[str], instruction: str) -> str:
+    """Only apps the task seems to mean (a phone can have 150+, which slows every model call);
+    all of them when nothing in the task matches a package name."""
+    words = {w for w in re.findall(r"[a-z0-9]{3,}", instruction.lower())}
+    matching = [a for a in apps if any(w in a.lower() for w in words)]
+    if matching:
+        return f"Apps matching the task: {', '.join(matching)} ({len(apps)} apps installed)"
+    return "Apps on the home screen: " + ", ".join(apps)
 
 
 def _shot_jpeg(phone: Any) -> tuple[bytes, tuple[int, int]]:
