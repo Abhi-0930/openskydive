@@ -15,6 +15,15 @@ export function TaskPanel({ client }: { client: BackendClient }) {
   const [steps, setSteps] = useState<AgentStep[]>([])
   const [confirm, setConfirm] = useState<TaskConfirmPayload | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [voiceStarts, setVoiceStarts] = useState(true)
+
+  const missing = !permissions?.screen_capture
+    ? 'Allow screen capture first'
+    : !permissions.automation
+      ? 'Allow computer control first'
+      : !model
+        ? 'Choose a vision model first'
+        : null
 
   useEffect(
     () =>
@@ -32,17 +41,21 @@ export function TaskPanel({ client }: { client: BackendClient }) {
             setTaskId(null)
             setConfirm(null)
           }
+        } else if (msg.type === 'voice.transcript' && msg.payload.text && !taskId) {
+          setInstruction(msg.payload.text)
+          if (voiceStarts && !missing) start(undefined, msg.payload.text)
         } else if (msg.type === 'error' && msg.payload.reply_to === taskId) {
           setOutcome({ status: 'failed', message: msg.payload.message })
           setTaskId(null)
         }
       }),
-    [client, taskId],
+    // start and missing are recomputed each render from these values
+    [client, taskId, voiceStarts, permissions, model],
   )
 
-  const start = (e: FormEvent) => {
-    e.preventDefault()
-    const msg = { ...envelope('task.start'), payload: { instruction: instruction.trim(), max_steps: 12 } }
+  const start = (e?: FormEvent, text = instruction) => {
+    e?.preventDefault()
+    const msg = { ...envelope('task.start'), payload: { instruction: text.trim(), max_steps: 12 } }
     if (!client.send(msg)) return
     setTaskId(msg.id)
     setSteps([])
@@ -56,13 +69,6 @@ export function TaskPanel({ client }: { client: BackendClient }) {
     setConfirm(null)
   }
 
-  const missing = !permissions?.screen_capture
-    ? 'Allow screen capture first'
-    : !permissions.automation
-      ? 'Allow computer control first'
-      : !model
-        ? 'Choose a vision model first'
-        : null
 
   return (
     <section aria-label="Agent task" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
@@ -85,6 +91,11 @@ export function TaskPanel({ client }: { client: BackendClient }) {
           </button>
         )}
       </form>
+
+      <label className="flex items-center gap-1 text-xs text-zinc-500">
+        <input type="checkbox" checked={voiceStarts} onChange={(e) => setVoiceStarts(e.target.checked)} />
+        Start tasks from voice (risky actions still ask first)
+      </label>
 
       {confirm && (
         <div role="alertdialog" aria-label="Confirm action" className="rounded border-2 border-amber-500 p-3">
