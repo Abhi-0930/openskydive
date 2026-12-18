@@ -11,7 +11,9 @@ log = logging.getLogger(__name__)
 def permission_state(state: Any) -> PermissionState:
     return PermissionState(
         payload=PermissionStatePayload(
-            screen_capture=state.screen_capture_allowed, automation=state.automation_allowed
+            screen_capture=state.screen_capture_allowed,
+            automation=state.automation_allowed,
+            phone=state.phone_allowed,
         )
     )
 
