@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import { useApp } from '../../stores/app'
 import { useLatest } from '../connection/useLatest'
+import { PhoneSettings } from '../phone/PhoneSettings'
 import { ModelPicker } from './ModelPicker'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -34,10 +35,14 @@ export function SettingsView({ client }: { client: BackendClient }) {
   useEffect(() => {
     client.send({ ...envelope('voice.devices.list'), payload: {} })
   }, [client])
-  const setPermission = (change: { screen_capture?: boolean; automation?: boolean }) =>
+  const setPermission = (change: { screen_capture?: boolean; automation?: boolean; phone?: boolean }) =>
     client.send({
       ...envelope('permission.set'),
-      payload: { screen_capture: change.screen_capture ?? null, automation: change.automation ?? null },
+      payload: {
+        screen_capture: change.screen_capture ?? null,
+        automation: change.automation ?? null,
+        phone: change.phone ?? null,
+      },
     })
 
   return (
@@ -92,6 +97,8 @@ export function SettingsView({ client }: { client: BackendClient }) {
           onChange={(v) => setPref('voiceStartsTasks', v)}
         />
       </Group>
+
+      <PhoneSettings client={client} />
 
       <Group title="Shortcuts">
         <p className="text-sm">
