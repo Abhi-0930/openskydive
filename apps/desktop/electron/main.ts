@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path'
-import { app, BrowserWindow, globalShortcut, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron'
 import { BackendProcess, type BackendInfo } from './backend'
 
 const isDev = !app.isPackaged
@@ -7,14 +7,32 @@ const isDev = !app.isPackaged
 const backend = new BackendProcess({ cwd: resolve(app.getAppPath(), '..', 'backend') })
 let backendReady: Promise<BackendInfo> | null = null
 const STOP_SHORTCUT = 'Control+Alt+Escape' // shown in the UI as Ctrl+Alt+Esc
+// The backend's own-window guard finds the app by this exact title: never change one without the other.
+const WINDOW_TITLE = 'OpenSkydive'
+
+type Mode = 'compact' | 'expanded'
+const SIZES: Record<Mode, { width: number; height: number }> = {
+  compact: { width: 440, height: 148 },
+  expanded: { width: 780, height: 840 },
+}
+
+let win: BrowserWindow | null = null
+let tray: Tray | null = null
+let quitting = false
+
+const resource = (name: string) =>
+  app.isPackaged ? join(process.resourcesPath, name) : join(app.getAppPath(), 'resources', name)
 
 function createWindow(): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 720,
-    height: 760,
-    title: 'OpenSkydive',
+  const w = new BrowserWindow({
+    ...SIZES.expanded,
+    minWidth: 400,
+    minHeight: 140,
+    title: WINDOW_TITLE,
+    icon: resource('icon.png'),
+    frame: false, // the app draws its own draggable title bar
     show: false,
-    autoHideMenuBar: true,
+    backgroundColor: '#ffffff',
     webPreferences: {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -23,20 +41,62 @@ function createWindow(): BrowserWindow {
     },
   })
   // Keep the assistant out of its own screenshots (WDA_EXCLUDEFROMCAPTURE on Windows 10 2004+).
-  win.setContentProtection(true)
-  win.once('ready-to-show', () => win.show())
+  w.setContentProtection(true)
+  w.once('ready-to-show', () => w.show())
+  w.on('page-title-updated', (e) => e.preventDefault()) // keep WINDOW_TITLE whatever the page says
+  // Closing hides to the tray; quitting happens from the tray menu (or app.quit()).
+  w.on('close', (e) => {
+    if (!quitting) {
+      e.preventDefault()
+      w.hide()
+    }
+  })
 
   // Never navigate the app window or open new windows; send http(s) links to the real browser.
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  w.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
-  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  w.webContents.on('will-navigate', (e) => e.preventDefault())
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (isDev && devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(__dirname, '../renderer/index.html'))
-  return win
+  if (isDev && devUrl) void w.loadURL(devUrl)
+  else void w.loadFile(join(__dirname, '../renderer/index.html'))
+  return w
+}
+
+function showWindow(): void {
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+function setMode(mode: Mode): void {
+  if (!win) return
+  const { width, height } = SIZES[mode]
+  win.setAlwaysOnTop(mode === 'compact', 'floating') // the floating bar stays above other apps
+  win.setResizable(mode === 'expanded')
+  const bounds = win.getBounds()
+  // Keep the window on screen when it grows: anchor to its display's work area.
+  const area = screen.getDisplayMatching(bounds).workArea
+  const x = Math.min(Math.max(bounds.x, area.x), area.x + area.width - width)
+  const y = Math.min(Math.max(bounds.y, area.y), area.y + area.height - height)
+  win.setBounds({ x, y, width, height })
+}
+
+function createTray(): void {
+  tray = new Tray(nativeImage.createFromPath(resource('tray.png')))
+  tray.setToolTip(WINDOW_TITLE)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Show OpenSkydive', click: showWindow },
+      { label: 'Emergency stop (Ctrl+Alt+Esc)', click: () => void backend.stopAutomation() },
+      { type: 'separator' },
+      { label: 'Quit OpenSkydive', click: () => app.quit() },
+    ]),
+  )
+  tray.on('click', showWindow)
 }
 
 function isTrustedSender(frameUrl: string | undefined): boolean {
@@ -47,12 +107,17 @@ function isTrustedSender(frameUrl: string | undefined): boolean {
 
 ipcMain.on('window:attention', (event) => {
   if (!isTrustedSender(event.senderFrame?.url)) return
-  const win = BrowserWindow.fromWebContents(event.sender)
-  if (!win) return
-  if (win.isMinimized()) win.restore()
-  win.show()
-  win.focus()
-  win.flashFrame(true)
+  showWindow()
+  win?.flashFrame(true)
+})
+ipcMain.on('window:mode', (event, mode: unknown) => {
+  if (isTrustedSender(event.senderFrame?.url) && (mode === 'compact' || mode === 'expanded')) setMode(mode)
+})
+ipcMain.on('window:hide', (event) => {
+  if (isTrustedSender(event.senderFrame?.url)) win?.hide()
+})
+ipcMain.on('window:minimize', (event) => {
+  if (isTrustedSender(event.senderFrame?.url)) win?.minimize()
 })
 
 ipcMain.handle('backend:connection-info', async (event) => {
@@ -61,26 +126,31 @@ ipcMain.handle('backend:connection-info', async (event) => {
   return backendReady
 })
 
-void app.whenReady().then(() => {
-  backendReady = backend.start()
-  backendReady.catch((err: unknown) => console.error(`[backend] failed to start: ${String(err)}`))
-  createWindow()
-  // Works even when another app has focus: that is exactly when automation is running.
-  if (!globalShortcut.register(STOP_SHORTCUT, () => void backend.stopAutomation())) {
-    console.error(`Could not register emergency stop shortcut ${STOP_SHORTCUT}`)
-  }
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+// One OpenSkydive at a time: a second launch just brings the existing window forward.
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', showWindow)
+  void app.whenReady().then(() => {
+    backendReady = backend.start()
+    backendReady.catch((err: unknown) => console.error(`[backend] failed to start: ${String(err)}`))
+    win = createWindow()
+    createTray()
+    // Works even when another app has focus: that is exactly when automation is running.
+    if (!globalShortcut.register(STOP_SHORTCUT, () => void backend.stopAutomation())) {
+      console.error(`Could not register emergency stop shortcut ${STOP_SHORTCUT}`)
+    }
   })
-})
+}
 
-app.on('window-all-closed', () => app.quit())
 app.on('will-quit', () => globalShortcut.unregisterAll())
 
-let quitting = false
+let stopping = false
 app.on('before-quit', (e) => {
-  if (quitting) return
-  quitting = true
+  quitting = true // lets the window really close
+  if (stopping) return
+  stopping = true
   e.preventDefault()
+  tray?.destroy()
   void backend.stop().finally(() => app.exit(0))
 })
