@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     allow_remote_models: bool = False
     # Run the automation browser without a window (tests/CI).
     browser_headless: bool = False
+    # Which agent-proposed actions need your OK first: "risky" (launches, Enter/Delete, hotkeys,
+    # submits, anything the model marks consequential) or "all". There is no "none".
+    agent_confirm: Literal["risky", "all"] = "risky"
 
     @model_validator(mode="after")
     def _remote_models_need_consent(self) -> "Settings":
