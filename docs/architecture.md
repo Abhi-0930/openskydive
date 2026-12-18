@@ -515,6 +515,58 @@ See [android-design.md](android-design.md) for the full design. In short:
 step counts as an unsuccessful step, and the history marks it as REPEATED. A stuck model now
 gives up after 3 steps instead of running to the step limit.
 
+## Cloud model and smarter agent
+
+**Optional cloud model** (`app/models/claude.py`):
+
+- **Provider.** `ClaudeProvider` uses the official `anthropic` Python SDK (2.x) with `AsyncAnthropic`
+  and streaming. The model is `claude-opus-5-5` by default (`OPENSKYDIVE_CLOUD_MODEL`). Thinking
+  is adaptive by default on that model; no `thinking`, effort or sampling parameters are sent.
+- **Images and structured output.** Images go as base64 image blocks. Decisions use structured
+  outputs (`output_config.format` with a JSON schema). `to_claude_schema` adapts the Pydantic
+  schemas to the documented subset: `oneOf` becomes `anyOf`, number, length and item limits are
+  dropped, and every object gets `additionalProperties: false`. Every field is required, which keeps the
+  schemas within the caps of 16 union and 24 optional parameters. The original limits are still
+  enforced by Pydantic validation of the reply.
+- **Capabilities** come from the Models API (`capabilities.image_input`, `max_input_tokens`) when
+  reachable. Otherwise they're reported as unknown; nothing is assumed.
+- **Routing.** `ModelRouter` serves the local Ollama models and the cloud model behind one
+  `ModelProvider`, routing by model name. If Ollama is down, the cloud model still works.
+- **Credentials.** The SDK resolves them itself, from `ANTHROPIC_API_KEY` or an `ant auth login`
+  profile. OpenSkydive stores no key. With none, the model is still listed, but using it returns
+  a sign-in hint. The SDK raises `TypeError` when it finds no credentials; that's handled so it
+  can't break the model list.
+- **Consent.** A separate **cloud** permission, off every launch. Questions and tasks with the
+  cloud model are refused without it, and turning it off stops a running cloud task. Local models
+  never send anything.
+- **Errors.** Authentication, permission, rate-limit, connection, refusal and output-cutoff cases
+  each become a clear message.
+- **Not yet tested against the real API.** There were no credentials on the development machine.
+  The SDK path was tested against a fake Messages API that streams the official event format.
+
+**Smarter agent** (desktop and phone):
+
+- **A text check that doesn't rely on the model.** Each step names an `expected_text` (for
+  example "42"). The next observation searches the element list and window title for it as a
+  whole word, so "42" doesn't match inside "1242" (the phone run's failure).
+  - A missing text counts as an unsuccessful step.
+  - A "done" with the expected text missing is rejected, and the loop keeps checking that text
+    until the model names a new one.
+  - The result appears in the prompt history and on each step in the UI.
+- **Up to 5 actions per decision** (was 3), so there are fewer slow model calls.
+- **Prompt rules:** clear leftover input first; read the result before declaring done.
+- **Smaller phone prompt:** only apps whose package name matches a word of the task are listed
+  ("Apps matching the task: com.google.android.calculator (152 apps installed)"), with the full
+  list as a fallback.
+
+**Real run after these changes** (desktop Calculator, local `qwen2.5vl:3b`, about 80 s per step):
+
+- The agent opened Calculator and every click landed in it.
+- The small model still proposed one click per step and wrote sentences instead of short values
+  as `expected_text`, so the text check had little to verify. It reached the 6-step limit.
+- These changes are meant for capable models, the cloud model above all, which hasn't been tested
+  here yet.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -570,6 +622,7 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| anthropic | Official Claude SDK for the optional cloud model. |
 | pyinstaller (Phase 9, dev only) | Builds the standalone backend so users need neither Python nor uv. |
 | electron-builder (Phase 9, dev only) | Packages the app and builds the NSIS installer. |
 | zustand (Phase 8) | Shared UI store for preferences (persisted) and session history (memory only). |
