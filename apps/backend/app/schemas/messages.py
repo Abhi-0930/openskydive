@@ -78,6 +78,7 @@ class PermissionSetPayload(_Model):
     screen_capture: bool | None = None
     automation: bool | None = None
     phone: bool | None = None
+    cloud: bool | None = None
 
 
 class PermissionSet(_Envelope):
@@ -289,6 +290,7 @@ class PermissionStatePayload(_Model):
     screen_capture: bool
     automation: bool
     phone: bool
+    cloud: bool = Field(description="Screenshots may be sent to the cloud model")
 
 
 class PermissionState(_Envelope):
