@@ -5,8 +5,28 @@
  */
 export interface Protocol {
   client:
-    Hello | Ping | TaskCancel | PermissionSet | MonitorsList | ScreenCapture | ScreenStreamStart | ScreenStreamStop
-  server: Welcome | Pong | ServerError | TaskProgress | PermissionState | Monitors | ScreenFrame
+    | Hello
+    | Ping
+    | TaskCancel
+    | PermissionSet
+    | MonitorsList
+    | ScreenCapture
+    | ScreenStreamStart
+    | ScreenStreamStop
+    | ModelsList
+    | ModelSelect
+    | VisionAsk
+  server:
+    | Welcome
+    | Pong
+    | ServerError
+    | TaskProgress
+    | PermissionState
+    | Monitors
+    | ScreenFrame
+    | Models
+    | VisionDelta
+    | VisionAnswer
 }
 /**
  * First message on every connection; carries the session token (kept out of the URL/logs).
@@ -114,6 +134,45 @@ export interface ScreenStreamStop {
   type: 'screen.stream.stop'
 }
 export interface EmptyPayload2 {}
+export interface ModelsList {
+  id: string
+  payload: EmptyPayload3
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'models.list'
+}
+export interface EmptyPayload3 {}
+export interface ModelSelect {
+  id: string
+  payload: ModelSelectPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'model.select'
+}
+export interface ModelSelectPayload {
+  name: string
+}
+/**
+ * Capture the screen and ask the selected model about it. Cancel with task.cancel(id).
+ */
+export interface VisionAsk {
+  id: string
+  payload: VisionAskPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'vision.ask'
+}
+export interface VisionAskPayload {
+  max_width: number
+  monitor: number
+  question: string
+}
 export interface Welcome {
   id: string
   payload: WelcomePayload
@@ -160,6 +219,10 @@ export interface ErrorPayload {
     | 'permission_denied'
     | 'invalid_monitor'
     | 'capture_failed'
+    | 'model_unavailable'
+    | 'model_unsupported'
+    | 'model_error'
+    | 'busy'
   message: string
   reply_to: string | null
 }
@@ -247,4 +310,66 @@ export interface ActiveWindow {
   title: string
   top: number
   width: number
+}
+/**
+ * Reply to models.list and model.select.
+ */
+export interface Models {
+  id: string
+  payload: ModelsPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'models'
+}
+export interface ModelsPayload {
+  /**
+   * False when Ollama is not reachable
+   */
+  available: boolean
+  error: string | null
+  models: ModelInfo[]
+  selected: string | null
+}
+export interface ModelInfo {
+  context_length: number | null
+  name: string
+  size_bytes: number
+  tools: boolean | null
+  vision: boolean | null
+}
+/**
+ * Raw model output as it streams (JSON text); the parsed result follows in vision.answer.
+ */
+export interface VisionDelta {
+  id: string
+  payload: VisionDeltaPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'vision.delta'
+}
+export interface VisionDeltaPayload {
+  request_id: string
+  text: string
+}
+export interface VisionAnswer {
+  id: string
+  payload: VisionAnswerPayload
+  /**
+   * Unix epoch milliseconds
+   */
+  ts: number
+  type: 'vision.answer'
+}
+export interface VisionAnswerPayload {
+  answer: string
+  duration_ms: number
+  image_height: number
+  image_width: number
+  model: string
+  observations: string[]
+  request_id: string
 }
