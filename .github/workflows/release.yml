@@ -1,0 +1,71 @@
+name: Release
+
+# Push a tag like v0.1.0 (matching apps/desktop/package.json "version") to build and test the
+# Windows installer and attach it to a draft GitHub release. Review the draft, then publish it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create the draft release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install backend dependencies
+        run: uv sync --directory apps/backend --frozen
+      - name: Install desktop dependencies
+        run: npm ci --prefix apps/desktop
+
+      - name: Backend checks
+        working-directory: apps/backend
+        run: |
+          uv run ruff check .
+          uv run mypy app tests
+          uv run pytest -q
+      - name: Desktop checks
+        working-directory: apps/desktop
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build the standalone backend
+        run: npm run package:backend --prefix apps/desktop
+      - name: Self-check the standalone backend
+        working-directory: apps/backend/dist/openskydive-backend
+        # Speech models download on first use; Ollama is optional and absent on CI.
+        run: ./openskydive-backend.exe --self-check
+
+      - name: Build the installer
+        working-directory: apps/desktop
+        run: |
+          npm run build
+          npx electron-builder --win --publish never
+
+      - name: End-to-end test of the packaged app
+        working-directory: apps/desktop
+        env:
+          E2E_EXECUTABLE: release/win-unpacked/OpenSkydive.exe
+        run: npx playwright test
+
+      - name: Attach installer to a draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: apps/desktop/release/OpenSkydive Setup *.exe
