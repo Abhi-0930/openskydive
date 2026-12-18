@@ -13,6 +13,7 @@ from app import __version__
 from app.api import health, ws
 from app.config import Settings
 from app.logging_setup import configure_logging
+from app.perception.windows import enable_dpi_awareness
 
 log = logging.getLogger("openskydive")
 
@@ -21,6 +22,7 @@ def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(title="OpenSkydive", version=__version__, docs_url=None, redoc_url=None)
     app.state.settings = settings
     app.state.started_at = time.monotonic()
+    app.state.screen_capture_allowed = False  # explicit user grant required, never persisted
     app.include_router(health.router)
     app.include_router(ws.router)
     return app
@@ -49,6 +51,7 @@ def _exit_when_stdin_closes(server: uvicorn.Server) -> None:
 
 def main() -> None:
     settings = Settings()
+    enable_dpi_awareness()
     log_file = configure_logging(settings.log_level, settings.log_dir)
     if not _is_loopback(settings.host):
         log.warning(
