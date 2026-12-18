@@ -436,6 +436,18 @@
           "description": "Since the previous step; null on step 1",
           "title": "Screen Changed"
         },
+        "text_verified": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Was the previous step's expected text found on screen? null = not checked",
+          "title": "Text Verified"
+        },
         "verification_note": {
           "title": "Verification Note",
           "type": "string"
@@ -446,6 +458,7 @@
         "active_window",
         "screen_changed",
         "previous_step_succeeded",
+        "text_verified",
         "verification_note",
         "plan",
         "expectation",
@@ -1005,6 +1018,11 @@
     "ModelInfo": {
       "additionalProperties": false,
       "properties": {
+        "cloud": {
+          "default": false,
+          "title": "Cloud",
+          "type": "boolean"
+        },
         "context_length": {
           "anyOf": [
             {
@@ -1052,7 +1070,8 @@
         "size_bytes",
         "vision",
         "tools",
-        "context_length"
+        "context_length",
+        "cloud"
       ],
       "title": "ModelInfo",
       "type": "object"
@@ -1447,6 +1466,18 @@
           "default": null,
           "title": "Automation"
         },
+        "cloud": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cloud"
+        },
         "phone": {
           "anyOf": [
             {
@@ -1475,7 +1506,8 @@
       "required": [
         "screen_capture",
         "automation",
-        "phone"
+        "phone",
+        "cloud"
       ],
       "title": "PermissionSetPayload",
       "type": "object"
@@ -1521,6 +1553,11 @@
           "title": "Automation",
           "type": "boolean"
         },
+        "cloud": {
+          "description": "Screenshots may be sent to the cloud model",
+          "title": "Cloud",
+          "type": "boolean"
+        },
         "phone": {
           "title": "Phone",
           "type": "boolean"
@@ -1533,7 +1570,8 @@
       "required": [
         "screen_capture",
         "automation",
-        "phone"
+        "phone",
+        "cloud"
       ],
       "title": "PermissionStatePayload",
       "type": "object"
