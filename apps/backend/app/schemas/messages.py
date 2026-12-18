@@ -5,12 +5,13 @@ are generated from these models (see ``app.schemas.export``); never edit those b
 """
 
 import time
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from app.agent.models import AgentAction, AgentStep
+from app.agent.models import AgentStep
+from app.android.actions import PhoneAction
 from app.automation.actions import Action, ActionRecord, ActionStatus
 from app.models.base import ModelInfo
 from app.perception.capture import Monitor
@@ -76,6 +77,7 @@ class PermissionSetPayload(_Model):
 
     screen_capture: bool | None = None
     automation: bool | None = None
+    phone: bool | None = None
 
 
 class PermissionSet(_Envelope):
@@ -178,6 +180,9 @@ class AutomationStop(_Envelope):
 class TaskStartPayload(_Model):
     instruction: str = Field(min_length=1, max_length=2000)
     max_steps: int = Field(default=12, ge=1, le=30)
+    device: str = Field(
+        default="desktop", description='"desktop" or a phone serial', max_length=100
+    )
 
 
 class TaskStart(_Envelope):
@@ -235,12 +240,55 @@ class VoiceStopSpeaking(_Envelope):
     payload: EmptyPayload = EmptyPayload()
 
 
+class PhoneDevicesList(_Envelope):
+    type: Literal["phone.devices.list"] = "phone.devices.list"
+    payload: EmptyPayload = EmptyPayload()
+
+
+class PhonePairPayload(_Model):
+    """Android 11+ Wireless debugging: 'Pair device with pairing code' shows these."""
+
+    host: str = Field(pattern=r"^[\w.:-]{1,100}$")
+    pair_port: int = Field(ge=1, le=65535)
+    code: str = Field(pattern=r"^\d{6}$")
+    connect_port: int = Field(ge=1, le=65535, description="The port on the Wireless debugging page")
+
+
+class PhonePair(_Envelope):
+    type: Literal["phone.pair"] = "phone.pair"
+    payload: PhonePairPayload
+
+
+class PhoneSerialPayload(_Model):
+    serial: str = Field(min_length=1, max_length=100)
+
+
+class PhoneCapture(_Envelope):
+    """Screenshot plus element list of a phone (needs phone permission)."""
+
+    type: Literal["phone.capture"] = "phone.capture"
+    payload: PhoneSerialPayload
+
+
+class PhoneActionRunPayload(_Model):
+    serial: str = Field(min_length=1, max_length=100)
+    actions: list[PhoneAction] = Field(min_length=1, max_length=20)
+
+
+class PhoneActionRun(_Envelope):
+    """Phone action console; results come back as action.result / action.done."""
+
+    type: Literal["phone.action.run"] = "phone.action.run"
+    payload: PhoneActionRunPayload
+
+
 # --- server -> client -------------------------------------------------------------------------
 
 
 class PermissionStatePayload(_Model):
     screen_capture: bool
     automation: bool
+    phone: bool
 
 
 class PermissionState(_Envelope):
@@ -273,6 +321,45 @@ class ScreenFramePayload(_Model):
 class ScreenFrame(_Envelope):
     type: Literal["screen.frame"] = "screen.frame"
     payload: ScreenFramePayload
+
+
+class PhoneDevice(_Model):
+    serial: str
+    state: str = Field(description='"device" = ready; "unauthorized" = tap Allow on the phone')
+    model: str
+
+
+class PhoneDevicesPayload(_Model):
+    available: bool = Field(description="False when adb is not installed")
+    error: str | None = None
+    devices: list[PhoneDevice]
+
+
+class PhoneDevices(_Envelope):
+    type: Literal["phone.devices"] = "phone.devices"
+    payload: PhoneDevicesPayload
+
+
+class PhoneElement(_Model):
+    element_id: int
+    control_type: str
+    name: str
+    resource_id: str
+    password: bool
+
+
+class PhoneFramePayload(_Model):
+    serial: str
+    width: int
+    height: int
+    data: str = Field(description="Base64 JPEG")
+    front_app: str | None
+    elements: list[PhoneElement]
+
+
+class PhoneFrame(_Envelope):
+    type: Literal["phone.frame"] = "phone.frame"
+    payload: PhoneFramePayload
 
 
 class ScreenChangedPayload(_Model):
@@ -406,9 +493,9 @@ class TaskStep(_Envelope):
 class TaskConfirmPayload(_Model):
     task_id: str
     request_id: str
-    actions: list[AgentAction]
+    actions: list[dict[str, Any]] = Field(description="Desktop or phone actions, as proposed")
     reason: str = Field(description="What the agent expects these actions to do")
-    window: str | None = Field(description="Title of the window the actions are meant for")
+    window: str | None = Field(description="The window (desktop) or phone the actions are for")
 
 
 class TaskConfirm(_Envelope):
@@ -463,6 +550,7 @@ ErrorCode = Literal[
     "model_error",
     "busy",
     "voice_error",
+    "phone_error",
 ]
 
 
@@ -510,7 +598,11 @@ ClientMessage = Annotated[
     | VoiceListenStart
     | VoiceListenStop
     | VoiceSpeak
-    | VoiceStopSpeaking,
+    | VoiceStopSpeaking
+    | PhoneDevicesList
+    | PhonePair
+    | PhoneCapture
+    | PhoneActionRun,
     Field(discriminator="type"),
 ]
 ServerMessage = Annotated[
@@ -532,7 +624,9 @@ ServerMessage = Annotated[
     | VoiceState
     | VoiceTranscript
     | ScreenChanged
-    | TaskThinking,
+    | TaskThinking
+    | PhoneDevices
+    | PhoneFrame,
     Field(discriminator="type"),
 ]
 
