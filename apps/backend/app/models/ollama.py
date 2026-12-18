@@ -10,6 +10,9 @@ import httpx2
 from app.models.base import ModelError, ModelInfo
 
 MAX_OUTPUT_TOKENS = 1024  # an agent decision is ~200-400 tokens, a vision answer less
+# Ollama unloads after 5 min idle by default; reloading costs seconds to minutes on CPU. Keep the
+# selected model for a working session; Ollama still frees it after this much idle time.
+KEEP_ALIVE = "30m"
 
 
 class OllamaProvider:
@@ -32,6 +35,10 @@ class OllamaProvider:
             self._thinking[m["name"]] = "thinking" in (show.get("capabilities") or [])
         return [_model_info(m, show) for m, show in zip(models, shows, strict=True)]
 
+    async def load(self, model: str) -> None:
+        # A generate request with no prompt just loads the model into memory.
+        await self._get_json("POST", "/api/generate", {"model": model, "keep_alive": KEEP_ALIVE})
+
     async def _is_thinking(self, model: str) -> bool:
         if model not in self._thinking:
             show = await self._get_json("POST", "/api/show", {"model": model})
@@ -50,6 +57,7 @@ class OllamaProvider:
             "messages": messages,
             "stream": True,
             "options": {"num_predict": MAX_OUTPUT_TOKENS},
+            "keep_alive": KEEP_ALIVE,
         }
         if json_schema is not None:
             body["format"] = json_schema  # Ollama constrains decoding to this schema
