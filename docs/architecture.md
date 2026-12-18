@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–6) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–7) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -67,6 +67,9 @@ Every message is a JSON envelope:
 | client → server | `voice.speak` / `voice.stop_speaking` | Say text through the chosen output, or cut it off. |
 | server → client | `voice.state` | `{listening, speaking}`. |
 | server → client | `voice.transcript` | `text`, `language`, `audio_ms`, `transcribe_ms`, `truncated` (hit the 30 s cap). |
+| client → server | `screen.watch.start` / `.stop` | Event-driven perception: `monitor`, `interval_ms` (250–10000). Needs screen permission. |
+| server → client | `screen.changed` | Sent only when the screen changes noticeably or the active window changes: `active_window`, `window_changed`, `change`, `captured_at`. |
+| server → client | `task.thinking` | Characters of the agent's reply generated so far (at most every 0.5 s). |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -334,6 +337,34 @@ get `busy` until it ends.
 **Tested.** Piper speaks a task sentence and Whisper transcribes it back (no microphone needed),
 push-to-talk and barge-in flows run with stand-in devices, and an opt-in test records from the real
 microphone.
+
+## Real-time behaviour (Phase 7)
+
+- **Event-driven perception** (`app/perception/watch.py`). Looking is cheap: a 320 px capture
+  shrunk to a 64×40 greyscale thumbnail takes about 80 ms (measured) and never calls a model. `screen.watch`
+  reports a change only when the thumbnail differs by more than the threshold or the active window
+  changes. Each report is awaited before the next look, so a slow client can't build a backlog.
+  Revoking screen permission stops watching.
+- **Settle before looking.** Before each observation after the first, the agent waits until two
+  consecutive thumbnails match (checking every 0.25 s, at most 3 s). It no longer screenshots an
+  app that is still opening or animating, so verification judges the finished state.
+- **Streaming.** Agent decisions stream from Ollama and the UI shows a live "N characters so far"
+  count. Vision answers already streamed in Phase 3.
+- **Latency.**
+  - Every request asks Ollama to keep the model loaded for 30 minutes (its default is 5).
+  - Choosing a model preloads it with an empty request.
+  - Measured with `qwen2.5vl:3b`: preload took 12 s, and the first question took 53 s instead of
+    84 s cold.
+  - The agent's screenshot width is configurable (`OPENSKYDIVE_AGENT_IMAGE_WIDTH`).
+- **Conversation.** The vision session keeps the last 4 questions and answers as text, so
+  follow-ups work. Only the newest screenshot is sent; earlier ones are not resent. The history
+  resets when the session reconnects.
+- **Interruption.** Saying "stop", "cancel" or "abort" while a task runs cancels it. Other speech
+  doesn't start a second task. Push-to-talk still cuts off speech, and Ctrl+Alt+Esc still stops
+  everything.
+- **State.** Components read server state through `useLatest` (the latest message of a type,
+  kept by the client) instead of each keeping its own copy. The tests share one fake client
+  (`src/test/fakeClient.ts`) instead of four copies.
 
 ## Electron security
 
