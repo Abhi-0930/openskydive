@@ -138,7 +138,11 @@ def test_http_stop_needs_token_and_notifies_sessions(client: TestClient) -> None
         )
         res = client.post("/automation/stop", headers={"Authorization": f"Bearer {TOKEN}"})
         assert res.status_code == 204
-        assert ws.receive_json()["payload"] == {"screen_capture": False, "automation": False}
+        assert ws.receive_json()["payload"] == {
+            "screen_capture": False,
+            "automation": False,
+            "phone": False,
+        }
 
 
 def test_busy_while_another_batch_runs(client: TestClient) -> None:
