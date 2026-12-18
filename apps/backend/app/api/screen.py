@@ -3,12 +3,14 @@
 import asyncio
 import base64
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from pydantic import BaseModel
 
 from app.perception.capture import capture, list_monitors
+from app.perception.watch import CHANGE_THRESHOLD, difference, grab_thumbnail
 from app.perception.windows import get_active_window
 from app.schemas.messages import (
     CaptureOptions,
@@ -16,8 +18,11 @@ from app.schemas.messages import (
     ErrorPayload,
     Monitors,
     MonitorsPayload,
+    ScreenChanged,
+    ScreenChangedPayload,
     ScreenFrame,
     ScreenFramePayload,
+    ScreenWatchStartPayload,
     ServerError,
     StreamOptions,
 )
@@ -33,6 +38,7 @@ class ScreenSession:
         self._state = app_state
         self.app_state = app_state
         self._stream: asyncio.Task[None] | None = None
+        self._watch: asyncio.Task[None] | None = None
 
     @property
     def allowed(self) -> bool:
@@ -43,6 +49,7 @@ class ScreenSession:
         log.info("Screen capture permission %s", "granted" if allowed else "revoked")
         if not allowed:
             self.stop_stream()
+            self.stop_watch()
 
     async def send_monitors(self) -> None:
         monitors = await asyncio.to_thread(list_monitors)
@@ -82,6 +89,37 @@ class ScreenSession:
         if self._stream:
             self._stream.cancel()
             self._stream = None
+
+    async def start_watch(self, opts: ScreenWatchStartPayload, reply_to: str) -> None:
+        if not self.allowed:
+            await self._error("permission_denied", "Screen capture is not allowed", reply_to)
+            return
+        self.stop_watch()
+        self._watch = asyncio.create_task(self._run_watch(opts))
+
+    def stop_watch(self) -> None:
+        if self._watch:
+            self._watch.cancel()
+            self._watch = None
+
+    async def _run_watch(self, opts: ScreenWatchStartPayload) -> None:
+        """Report only real changes (pixels or active window); the first look is a baseline."""
+        last_thumb, last_title = None, object()
+        while self.allowed:
+            thumb = await asyncio.to_thread(grab_thumbnail, opts.monitor)
+            window = await asyncio.to_thread(get_active_window)
+            title = window.title if window else None
+            diff = 255.0 if last_thumb is None else difference(last_thumb, thumb)
+            if diff > CHANGE_THRESHOLD or title != last_title:
+                payload = ScreenChangedPayload(
+                    active_window=title,
+                    window_changed=title != last_title,
+                    change=round(diff, 1),
+                    captured_at=int(time.time() * 1000),
+                )
+                await self._send(ScreenChanged(payload=payload))
+                last_thumb, last_title = thumb, title
+            await asyncio.sleep(opts.interval_ms / 1000)
 
     async def _run_stream(self, opts: StreamOptions) -> None:
         # Sleep after each awaited send: a slow client slows the stream instead of queueing frames.
