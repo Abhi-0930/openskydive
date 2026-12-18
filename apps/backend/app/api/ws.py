@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 from app import __version__
 from app.api import automation, permissions
+from app.api.phone import PhoneSession
 from app.api.screen import ScreenSession
 from app.api.tasks import TaskSession
 from app.api.vision import VisionSession
@@ -27,6 +28,10 @@ from app.schemas.messages import (
     ModelsList,
     MonitorsList,
     PermissionSet,
+    PhoneActionRun,
+    PhoneCapture,
+    PhoneDevicesList,
+    PhonePair,
     Ping,
     Pong,
     PongPayload,
@@ -126,6 +131,7 @@ async def _handle(
     auto: automation.AutomationSession,
     tasks: TaskSession,
     voice: VoiceSession,
+    phone: PhoneSession,
     msg: ClientMessage,
 ) -> None:
     if isinstance(msg, Ping):
@@ -142,6 +148,8 @@ async def _handle(
             await screen.set_permission(msg.payload.screen_capture)
         if msg.payload.automation is not None:
             await automation.set_allowed(state, msg.payload.automation)
+        if msg.payload.phone is not None:
+            await automation.set_allowed(state, msg.payload.phone, "phone")
         await permissions.broadcast(state)
     elif isinstance(msg, MonitorsList):
         await screen.send_monitors()
@@ -180,6 +188,14 @@ async def _handle(
         await voice.speak(msg)
     elif isinstance(msg, VoiceStopSpeaking):
         voice.stop_speaking()
+    elif isinstance(msg, PhoneDevicesList):
+        await phone.send_devices()
+    elif isinstance(msg, PhonePair):
+        await phone.pair(msg.payload, msg.id)
+    elif isinstance(msg, PhoneCapture):
+        await phone.capture(msg.payload.serial, msg.id)
+    elif isinstance(msg, PhoneActionRun):
+        await phone.run_batch(msg)
     elif isinstance(msg, AutomationStop):
         await automation.emergency_stop(screen.app_state)
 
@@ -227,6 +243,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
     auto = automation.AutomationSession(send, ws.app.state, screen)
     tasks = TaskSession(send, ws.app.state, screen)
     voice = VoiceSession(send, ws.app.state)
+    phone = PhoneSession(send, ws.app.state)
     ws.app.state.sessions.add(send)
     await send(permissions.permission_state(ws.app.state))
     try:
@@ -236,7 +253,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
             except ValidationError as e:
                 await send(_error("invalid_message", _describe(e)))
                 continue
-            await _handle(send, screen, vision, auto, tasks, voice, msg)
+            await _handle(send, screen, vision, auto, tasks, voice, phone, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
