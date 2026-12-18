@@ -2,6 +2,7 @@ import { AutomationPanel } from './features/automation/AutomationPanel'
 import { ConnectionStatus } from './features/connection/ConnectionStatus'
 import { useBackendConnection } from './features/connection/useBackendConnection'
 import { ScreenPanel } from './features/screen/ScreenPanel'
+import { TaskPanel } from './features/tasks/TaskPanel'
 import { VisionPanel } from './features/vision/VisionPanel'
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
       <ConnectionStatus state={state} />
       {client && state.status === 'connected' && (
         <>
+          <TaskPanel client={client} />
           <ScreenPanel client={client} />
           <VisionPanel client={client} />
           <AutomationPanel client={client} />
