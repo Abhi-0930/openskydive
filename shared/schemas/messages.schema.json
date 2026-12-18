@@ -1714,6 +1714,77 @@
       "title": "ScreenCapture",
       "type": "object"
     },
+    "ScreenChanged": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ScreenChangedPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.changed",
+          "default": "screen.changed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenChanged",
+      "type": "object"
+    },
+    "ScreenChangedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "active_window": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Window"
+        },
+        "captured_at": {
+          "description": "Unix epoch milliseconds",
+          "title": "Captured At",
+          "type": "integer"
+        },
+        "change": {
+          "description": "Mean grey-level difference vs the last report (0-255)",
+          "title": "Change",
+          "type": "number"
+        },
+        "window_changed": {
+          "title": "Window Changed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "active_window",
+        "window_changed",
+        "change",
+        "captured_at"
+      ],
+      "title": "ScreenChangedPayload",
+      "type": "object"
+    },
     "ScreenFrame": {
       "additionalProperties": false,
       "properties": {
@@ -1879,6 +1950,98 @@
         "payload"
       ],
       "title": "ScreenStreamStop",
+      "type": "object"
+    },
+    "ScreenWatchStart": {
+      "additionalProperties": false,
+      "description": "Event-driven perception: report screen changes without sending images or calling a model.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ScreenWatchStartPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.watch.start",
+          "default": "screen.watch.start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenWatchStart",
+      "type": "object"
+    },
+    "ScreenWatchStartPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "interval_ms": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 250,
+          "title": "Interval Ms",
+          "type": "integer"
+        },
+        "monitor": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Monitor",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "monitor",
+        "interval_ms"
+      ],
+      "title": "ScreenWatchStartPayload",
+      "type": "object"
+    },
+    "ScreenWatchStop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "screen.watch.stop",
+          "default": "screen.watch.stop",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ScreenWatchStop",
       "type": "object"
     },
     "Scroll": {
@@ -2403,6 +2566,59 @@
         "step"
       ],
       "title": "TaskStepPayload",
+      "type": "object"
+    },
+    "TaskThinking": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TaskThinkingPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "task.thinking",
+          "default": "task.thinking",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "TaskThinking",
+      "type": "object"
+    },
+    "TaskThinkingPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "chars": {
+          "description": "Characters of the model's reply generated so far",
+          "title": "Chars",
+          "type": "integer"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "chars"
+      ],
+      "title": "TaskThinkingPayload",
       "type": "object"
     },
     "TypeText": {
@@ -3148,6 +3364,8 @@
           "screen.capture": "#/$defs/ScreenCapture",
           "screen.stream.start": "#/$defs/ScreenStreamStart",
           "screen.stream.stop": "#/$defs/ScreenStreamStop",
+          "screen.watch.start": "#/$defs/ScreenWatchStart",
+          "screen.watch.stop": "#/$defs/ScreenWatchStop",
           "task.cancel": "#/$defs/TaskCancel",
           "task.confirm.reply": "#/$defs/TaskConfirmReply",
           "task.start": "#/$defs/TaskStart",
@@ -3184,6 +3402,12 @@
         },
         {
           "$ref": "#/$defs/ScreenStreamStop"
+        },
+        {
+          "$ref": "#/$defs/ScreenWatchStart"
+        },
+        {
+          "$ref": "#/$defs/ScreenWatchStop"
         },
         {
           "$ref": "#/$defs/ModelsList"
@@ -3234,10 +3458,12 @@
           "monitors": "#/$defs/Monitors",
           "permission.state": "#/$defs/PermissionState",
           "pong": "#/$defs/Pong",
+          "screen.changed": "#/$defs/ScreenChanged",
           "screen.frame": "#/$defs/ScreenFrame",
           "task.confirm": "#/$defs/TaskConfirm",
           "task.progress": "#/$defs/TaskProgress",
           "task.step": "#/$defs/TaskStep",
+          "task.thinking": "#/$defs/TaskThinking",
           "vision.answer": "#/$defs/VisionAnswer",
           "vision.delta": "#/$defs/VisionDelta",
           "voice.devices": "#/$defs/VoiceDevices",
@@ -3298,6 +3524,12 @@
         },
         {
           "$ref": "#/$defs/VoiceTranscript"
+        },
+        {
+          "$ref": "#/$defs/ScreenChanged"
+        },
+        {
+          "$ref": "#/$defs/TaskThinking"
         }
       ],
       "title": "Server"
