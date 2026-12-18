@@ -1,8 +1,19 @@
+import ipaddress
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -23,3 +34,19 @@ class Settings(BaseSettings):
     handshake_timeout_s: float = Field(default=5.0, gt=0)
     # Set by the desktop app: exit when our stdin pipe closes (i.e. the parent process died).
     exit_on_stdin_eof: bool = False
+
+    ollama_url: str = "http://127.0.0.1:11434"
+    # Preselected vision model; the user can pick another in the app. None = pick in the app.
+    vision_model: str | None = None
+    # Screenshots go to the model server. Off-machine servers need this explicit opt-in.
+    allow_remote_models: bool = False
+
+    @model_validator(mode="after")
+    def _remote_models_need_consent(self) -> "Settings":
+        host = urlsplit(self.ollama_url).hostname or ""
+        if not _is_loopback(host) and not self.allow_remote_models:
+            raise ValueError(
+                f"ollama_url {self.ollama_url!r} is off this machine; screenshots would leave it."
+                " Set OPENSKYDIVE_ALLOW_REMOTE_MODELS=1 to allow."
+            )
+        return self
