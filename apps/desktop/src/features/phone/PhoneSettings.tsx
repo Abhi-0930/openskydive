@@ -73,7 +73,7 @@ export function PhoneSettings({ client }: { client: BackendClient }) {
           className="mt-1"
           checked={allowed}
           onChange={(e) =>
-            client.send({ ...envelope('permission.set'), payload: { screen_capture: null, automation: null, phone: e.target.checked } })
+            client.send({ ...envelope('permission.set'), payload: { screen_capture: null, automation: null, phone: e.target.checked, cloud: null } })
           }
         />
         <span>
