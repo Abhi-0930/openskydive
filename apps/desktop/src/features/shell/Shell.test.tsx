@@ -8,6 +8,7 @@ import { ConversationView } from '../history/ConversationView'
 import { SettingsView } from '../settings/SettingsView'
 import { CompactBar } from './CompactBar'
 import { TitleBar } from './TitleBar'
+import { TaskPanel } from '../tasks/TaskPanel'
 
 const connected: ConnectionState = { status: 'connected', session: null, lastError: null, latencyMs: null }
 
@@ -80,5 +81,49 @@ describe('history views', () => {
     expect(screen.getByRole('region', { name: 'Activity timeline' })).toHaveTextContent('✓open_application')
     fireEvent.click(screen.getByRole('button', { name: 'Clear history' }))
     expect(screen.getByText('Nothing yet.')).toBeInTheDocument()
+  })
+})
+
+describe('cloud model', () => {
+  const models = {
+    available: true,
+    error: null,
+    models: [
+      { name: 'qwen2.5vl:3b', size_bytes: 3.2e9, vision: true, tools: false, context_length: 4096, cloud: false },
+      { name: 'claude-opus-5-5', size_bytes: 0, vision: true, tools: true, context_length: 1000000, cloud: true },
+    ],
+    selected: 'claude-opus-5-5',
+  }
+
+  it('is labelled as cloud and needs explicit consent in Settings', () => {
+    const { client, sent, push } = fakeClient()
+    render(<SettingsView client={client} />)
+    push('models', models)
+    expect(screen.getAllByRole('option', { name: /claude-opus-5-5 \(cloud · Anthropic\)/ }).length).toBeGreaterThan(0)
+    const consent = screen.getByRole('checkbox', { name: /Allow sending screenshots to the cloud model/ })
+    expect(consent).not.toBeChecked()
+    fireEvent.click(consent)
+    expect(sent.at(-1)).toMatchObject({ type: 'permission.set', payload: { cloud: true, phone: null, automation: null } })
+  })
+
+  it('blocks cloud tasks until consent, and shows each step’s on-screen result check', () => {
+    const { client, sent, push } = fakeClient()
+    render(<TaskPanel client={client} />)
+    push('permission.state', { screen_capture: true, automation: true, phone: false, cloud: false })
+    push('models', models)
+    expect(screen.getByPlaceholderText(/Allow sending screenshots to the cloud model/)).toBeInTheDocument()
+
+    push('permission.state', { screen_capture: true, automation: true, phone: false, cloud: true })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Add 12 and 30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
+    const taskId = sent.at(-1)!.id
+    push('task.step', {
+      task_id: taskId,
+      step: {
+        index: 2, active_window: 'Calculator', screen_changed: true, previous_step_succeeded: true,
+        text_verified: false, verification_note: '', plan: [], expectation: '42 shown', actions: [], confirmed: null, model_ms: 4000,
+      },
+    })
+    expect(screen.getByText(/result not on screen/)).toBeInTheDocument()
   })
 })
