@@ -4,10 +4,14 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 4 (computer control).** The desktop app starts the Python backend, captures the
-> screen once you allow it, answers questions about it with a local vision model (Ollama), and,
-> once you tick **Allow computer control**, runs allowlisted actions: mouse, keyboard, windows,
-> UI Automation and a separate automation browser. No agent planning or voice yet.
+> **Status: Phase 5 (agent).** Give OpenSkydive a task in plain words. It looks at the screen,
+> plans, asks before doing anything risky, acts with allowlisted mouse, keyboard, UI Automation
+> and browser actions, and checks the screen after every step. It stops on its own after repeated
+> failures or a step limit. Everything runs locally (Ollama). No voice yet.
+>
+> **Known limitation:** with the small `qwen2.5vl:3b` model on a CPU-only laptop, the agent loop and
+> its safety gates work, but the model doesn't reliably finish even simple tasks, and each step
+> takes 60–100 s. A larger vision model is recommended for real use.
 > See the [roadmap](#roadmap).
 
 ## Requirements
@@ -132,7 +136,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 2. **Screen capture**: screenshots, monitor selection, resizing, active window, capture interval. ✅
 3. **Vision model**: model abstraction, Ollama, capability checks, streaming screen Q&A. ✅
 4. **Computer control**: mouse, keyboard, UI Automation, browser automation, action validation, emergency stop. ✅
-5. Agent orchestration: task sessions, planning, verification, retries, cancellation.
+5. **Agent orchestration**: task sessions, planning, confirmation, observation, verification, bounded retries, cancellation. ✅
 6. Voice: push-to-talk, faster-whisper, Piper.
 7. Real-time: event-driven perception, streaming, interruption.
 8. Desktop experience: floating assistant, tray, settings, history, permissions.
