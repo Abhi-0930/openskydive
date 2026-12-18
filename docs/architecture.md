@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–3) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–4) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -43,17 +43,21 @@ Every message is a JSON envelope:
 | server → client | `pong` | Heartbeat reply. `payload.ping_id` is the ping's id. |
 | server → client | `error` | `code`, `message` and optionally `reply_to`. |
 | server → client | `task.progress` | Defined for Phase 5; not sent yet. |
-| client → server | `permission.set` | `{screen_capture: bool}`. Turning it off also stops any stream. |
+| client → server | `permission.set` | `{screen_capture, automation}`; null leaves a flag unchanged. Turning screen capture off stops any stream; turning automation off stops running actions. |
 | client → server | `monitors.list` | Answered with `monitors`. Index 0 is all displays combined. |
 | client → server | `screen.capture` | One frame: `monitor`, `max_width` (320–3840), `quality` (30–95). |
 | client → server | `screen.stream.start` / `.stop` | Periodic frames, `interval_ms` 250–60000. One stream per session. |
-| server → client | `permission.state` | Sent after `welcome` and after each `permission.set`. |
+| server → client | `permission.state` | `{screen_capture, automation}`. Sent after `welcome` and broadcast to every session on any change. |
 | server → client | `monitors` | Display list, in virtual-desktop coordinates (can be negative). |
 | client → server | `models.list` | Answered with `models`: installed models, capabilities, selection, or `available: false` with the reason. |
 | client → server | `model.select` | Choose the vision model. Refused if it isn't installed or Ollama says it can't take images. |
 | client → server | `vision.ask` | `question`, `monitor`, `max_width` (default 1024). Requires screen permission and a selected model. Cancel with `task.cancel` using this message's id. |
 | server → client | `vision.delta` | Raw model output as it streams. |
 | server → client | `vision.answer` | `answer`, `observations[]`, `model`, `duration_ms`, image size. |
+| client → server | `action.run` | 1–50 allowlisted actions, run in order. Stops at the first one that doesn't succeed. |
+| client → server | `automation.stop` | Emergency stop: aborts and revokes the automation permission. |
+| server → client | `action.result` | One `ActionRecord` per action: id, type, risk, status, timestamp, duration, result, error. |
+| server → client | `action.done` | The batch outcome: `succeeded`, `failed` or `stopped`. |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -130,6 +134,73 @@ sides can't drift.
 - **Memory.** Ollama loads a model on first use and unloads it after its keep-alive (5 minutes by
   default). The app keeps no model in memory itself.
 
+## Computer control (Phase 4)
+
+**Allowlist, not a shell.** `app/automation/actions.py` defines every action as a Pydantic model
+with bounded arguments:
+
+- **Read:** `capture_screen`, `get_active_window`, `list_windows`, `inspect_ui_elements`, `wait`.
+- **Input:** `focus_window`, `click`, `double_click`, `move_mouse`, `scroll`, `type_text`,
+  `press_key`, `hotkey`, `browser_click`, `browser_type`.
+- **Launch:** `open_application`, `browser_navigate`.
+
+What validation enforces:
+
+- There is no shell, script, file or arbitrary-process action. `open_application` only accepts
+  names from a fixed table (`notepad`, `calculator`, `paint`, `explorer`, `edge`).
+- Browser URLs must be http(s), so no `file:` or `javascript:`.
+- Hotkeys are distinct modifiers plus one key.
+- Anything else fails validation. The error names the field but never echoes the input, which may
+  be private.
+
+**Permissions.** Every action needs **Allow computer control**, and `capture_screen` also needs
+screen capture. Both flags live in backend memory, are never saved, reset when the backend starts,
+and are broadcast to every session when they change.
+
+**Executor** (`app/automation/executor.py`). Actions run one at a time on a single dedicated
+thread:
+
+- UI Automation's COM objects and Playwright's sync API are tied to one thread, and input from two
+  actions must never interleave.
+- COM runs in the multithreaded apartment. In the default single-threaded apartment, UI Automation
+  calls from the worker deadlock, waiting for a message pump the asyncio loop never runs. The
+  tests caught this.
+- Each run returns an `ActionRecord`. The executor never claims more than it observed. Phase 5
+  adds checking whether an action achieved what was intended.
+
+**Semantic targets first.** `inspect_ui_elements` walks the UI Automation tree of a window
+(breadth-first, capped by element count, depth and a 5-second budget). It returns named,
+interactive elements with their rectangles. `click`/`double_click` accept
+`{"element_id": n}` from that result: the element's current centre is recomputed at click time, and
+the click fails with a clear error if the element has gone. Plain `{x, y}` coordinates also work.
+Coordinates are physical virtual-desktop pixels, since the backend is per-monitor DPI aware.
+
+**Keyboard.** `type_text` escapes pywinauto's special characters (`{}+^%~()`), so text is typed
+literally. It types in 16-key chunks so a stop takes effect mid-text. `hotkey` always releases its
+modifiers, even if sending the main key fails.
+
+**Browser.** Playwright drives the installed Microsoft Edge with a fresh, separate profile, so
+none of your cookies or logins are involved, and nothing has to be downloaded. Page titles in
+results are page-controlled text and are treated as untrusted data.
+
+**Emergency stop.** Any of these sets a stop flag that is checked before every action, between
+typing chunks, and during waits, and also revokes the automation permission:
+
+- **Ctrl+Alt+Esc:** an Electron global shortcut. It calls `POST /automation/stop`, authenticated
+  with the session token, so it works even if the window is frozen or unfocused.
+- **The Stop button**, which sends `automation.stop`.
+- **The failsafe corner:** the mouse at the top-left of the primary display, checked before every
+  input action.
+
+An action already in progress on the automation thread finishes, but nothing after it runs.
+
+**Audit log.** `logs/audit.log` gets one line per action: id, type, risk, status, duration, and
+arguments with typed text replaced by its length and URLs reduced to their host.
+
+**Lesson recorded.** The first real-input test typed into Notepad. Windows 11 Notepad restores
+earlier tabs on launch, so the test couldn't be sure its keystrokes would only go to a document it
+owned. Real-input tests now type only into the app's own automation browser window.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -165,7 +236,7 @@ app/
   schemas/          protocol models + JSON Schema export
 ```
 
-The remaining layer packages (`agent/`, `automation/`, `voice/`, `safety/`, and
+The remaining layer packages (`agent/`, `voice/`, `safety/`, and
 so on) are added in the phase that first puts code in them, so there are no empty placeholders.
 The module is named `logging_setup` rather than `logging` to avoid confusion with the standard
 library module.
@@ -185,6 +256,8 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| pywinauto (Phase 4) | Windows UI Automation tree, plus SendInput-based mouse and keyboard. It brings in comtypes and pywin32. |
+| playwright (Phase 4) | Browser automation. It drives the installed Edge (`channel="msedge"`), so no browser download is needed. |
 | httpx2 (Phase 3) | Async HTTP client with streaming for the Ollama API. It was already a test dependency, so it was promoted rather than adding another library. |
 | pillow (Phase 2) | Resize and JPEG-encode frames. OpenCV waits for change detection (Phase 7). |
 
