@@ -4,9 +4,9 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 2 (screen capture).** The desktop app starts the Python backend, connects over an
-> authenticated WebSocket, and once you tick **Allow screen capture**, shows on-demand or periodic
-> screenshots of a chosen display, plus the active window. No models, automation or voice yet.
+> **Status: Phase 3 (vision model).** The desktop app starts the Python backend, captures the screen
+> once you allow it, and answers questions about what is on screen using a local vision model in
+> Ollama. No computer control or voice yet.
 > See the [roadmap](#roadmap).
 
 ## Requirements
@@ -19,6 +19,16 @@ result of each step. Local models first (Ollama); cloud providers optional.
 | Git | any recent version | |
 
 You don't need to install Python yourself: uv downloads 3.12 if it isn't already present.
+
+**For asking about the screen (optional):** install [Ollama](https://ollama.com/download), then pull
+a model that accepts images. On a laptop without a GPU, use a small one:
+
+```powershell
+ollama pull qwen2.5vl:3b
+```
+
+Pick it under **Model** in the app. The app only lists models that Ollama reports as
+vision-capable. On CPU, expect slow answers: about 75–85 s per question with this model on a Ryzen 7 5800HS (first answer includes loading the model).
 
 ## Setup
 
@@ -105,7 +115,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 
 1. **Foundation**: Electron app, FastAPI backend, authenticated WebSocket, health checks, logging, tests. ✅
 2. **Screen capture**: screenshots, monitor selection, resizing, active window, capture interval. ✅
-3. Vision model: model abstraction, Ollama, screenshot Q&A.
+3. **Vision model**: model abstraction, Ollama, capability checks, streaming screen Q&A. ✅
 4. Computer control: mouse, keyboard, UI Automation, browser automation, action validation.
 5. Agent orchestration: task sessions, planning, verification, retries, cancellation.
 6. Voice: push-to-talk, faster-whisper, Piper.
