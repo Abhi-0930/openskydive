@@ -4,7 +4,11 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 8 (desktop experience).** A frameless window with Assistant, Activity, Settings and
+> **Install:** download the Windows installer from [Releases](https://github.com/Abhi-0930/openskydive/releases)
+> and follow [docs/INSTALL.md](docs/INSTALL.md). The sections below are for building from source.
+>
+> **Status: Phase 9 (packaging) complete.**
+> Phase 8 (desktop experience): A frameless window with Assistant, Activity, Settings and
 > Tools views, a compact always-on-top floating bar, and a system tray icon. Closing hides to the tray;
 > quit from the tray menu.
 > Phase 7 (real-time): Follow-up questions keep context, the model stays loaded, the
@@ -122,6 +126,28 @@ uv run --directory apps/backend mypy app tests
 npm run typecheck --prefix apps/desktop
 ```
 
+## Build the installer
+
+```powershell
+npm run package --prefix apps/desktop
+```
+
+This builds the standalone backend with PyInstaller (`apps/backend/dist/openskydive-backend`),
+the app, and `apps/desktop/release/OpenSkydive Setup <version>.exe`. To test the packaged app
+without installing it:
+
+```powershell
+npm run package:dir --prefix apps/desktop
+```
+```powershell
+$env:E2E_EXECUTABLE = "release/win-unpacked/OpenSkydive.exe"; npx --prefix apps/desktop playwright test
+```
+
+**Releases:** pushing a tag such as `v0.1.0` (matching `apps/desktop/package.json`) runs
+`.github/workflows/release.yml`. It runs the tests, builds and self-checks the backend, builds the
+installer, tests the packaged app end to end, and attaches the installer to a **draft** GitHub
+release for you to review and publish.
+
 ## Changing the message protocol
 
 The WebSocket message types are defined once, as Pydantic models in
@@ -155,7 +181,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 6. **Voice**: push-to-talk, microphone selection, faster-whisper, Piper, spoken replies, interruption. ✅
 7. **Real-time**: event-driven perception, streaming progress, lower latency, voice interruption. ✅
 8. **Desktop experience**: floating assistant, system tray, settings, conversation history, activity timeline, permission controls. ✅
-9. Packaging: Windows installer, release workflow.
+9. **Packaging**: standalone backend, Windows installer, first-run model download, self-check, release workflow. ✅
 
 ## License
 
