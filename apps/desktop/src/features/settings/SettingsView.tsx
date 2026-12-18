@@ -35,13 +35,14 @@ export function SettingsView({ client }: { client: BackendClient }) {
   useEffect(() => {
     client.send({ ...envelope('voice.devices.list'), payload: {} })
   }, [client])
-  const setPermission = (change: { screen_capture?: boolean; automation?: boolean; phone?: boolean }) =>
+  const setPermission = (change: { screen_capture?: boolean; automation?: boolean; phone?: boolean; cloud?: boolean }) =>
     client.send({
       ...envelope('permission.set'),
       payload: {
         screen_capture: change.screen_capture ?? null,
         automation: change.automation ?? null,
         phone: change.phone ?? null,
+        cloud: change.cloud ?? null,
       },
     })
 
@@ -65,7 +66,20 @@ export function SettingsView({ client }: { client: BackendClient }) {
 
       <Group title="Model">
         <ModelPicker client={client} />
-        <p className="text-xs text-zinc-500">Runs locally in Ollama. Larger models are smarter but slower without a GPU.</p>
+        <p className="text-xs text-zinc-500">
+          Local models run in Ollama on this computer (slow without a GPU). The cloud model (Claude, from Anthropic) is much faster and
+          more capable, and is used only if you pick it and allow it below.
+        </p>
+        <Toggle
+          label="Allow sending screenshots to the cloud model (Anthropic)"
+          hint="When the cloud model is selected, each question or task step sends a screenshot and the on-screen text to Anthropic’s API, billed to your Anthropic account. Local models never send anything. Resets every launch."
+          checked={permissions?.cloud ?? false}
+          onChange={(v) => setPermission({ cloud: v })}
+        />
+        <p className="text-xs text-zinc-500">
+          To use Claude, sign in once with Anthropic’s <code>ant</code> CLI (<code>ant auth login</code>) or set the{' '}
+          <code>ANTHROPIC_API_KEY</code> environment variable, then restart OpenSkydive.
+        </p>
       </Group>
 
       <Group title="Voice">
