@@ -16,11 +16,17 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
 
   // Phase 2: capture is blocked until allowed, then a real screenshot is shown.
   await expect(window.getByRole('button', { name: 'Capture' })).toBeDisabled()
-  await window.getByRole('checkbox', { name: 'Allow screen capture' }).check()
+  const allow = window.getByRole('checkbox', { name: 'Allow screen capture' })
+  await allow.click() // controlled by the backend's permission.state reply
+  await expect(allow).toBeChecked()
   await window.getByRole('button', { name: 'Capture' }).click()
   const shot = window.getByRole('img', { name: /Screenshot of display/ })
   await expect(shot).toBeVisible({ timeout: 10_000 })
   expect(await shot.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
+
+  // Phase 3: the vision panel loads its model list (or explains that Ollama is not running).
+  const vision = window.getByRole('region', { name: 'Ask about the screen' })
+  await expect(vision.getByText(/Ollama is not running/).or(vision.locator('select:enabled'))).toBeVisible()
 
   // The renderer's sandbox: no Node globals.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
