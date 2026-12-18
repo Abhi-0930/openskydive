@@ -68,15 +68,26 @@ class OllamaProvider:
             async with self._http.stream("POST", "/api/chat", json=body) as res:
                 if res.status_code != 200:
                     raise ModelError(_error_text(await res.aread(), res.status_code))
+                answered, reasoned = False, False
                 async for line in res.aiter_lines():
                     if not line:
                         continue
                     chunk = json.loads(line)
                     if "error" in chunk:
                         raise ModelError(str(chunk["error"]))
-                    if text := chunk.get("message", {}).get("content"):
+                    message = chunk.get("message", {})
+                    reasoned = reasoned or bool(message.get("thinking"))
+                    if text := message.get("content"):
+                        answered = True
                         yield text
                     if chunk.get("done"):
+                        if reasoned and not answered:
+                            # Seen with qwen3-vl:4b: think=false is ignored and the whole reply
+                            # goes to hidden reasoning, leaving no answer.
+                            raise ModelError(
+                                f"{model} only produced hidden reasoning and no answer; "
+                                "choose a non-thinking vision model such as qwen2.5vl:3b"
+                            )
                         return
         except httpx2.HTTPError as e:
             raise ModelError(f"Ollama request failed: {e}") from e
