@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phase 1) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–2) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -43,6 +43,13 @@ Every message is a JSON envelope:
 | server → client | `pong` | Heartbeat reply. `payload.ping_id` is the ping's id. |
 | server → client | `error` | `code`, `message` and optionally `reply_to`. |
 | server → client | `task.progress` | Defined for Phase 5; not sent yet. |
+| client → server | `permission.set` | `{screen_capture: bool}`. Turning it off also stops any stream. |
+| client → server | `monitors.list` | Answered with `monitors`. Index 0 is all displays combined. |
+| client → server | `screen.capture` | One frame: `monitor`, `max_width` (320–3840), `quality` (30–95). |
+| client → server | `screen.stream.start` / `.stop` | Periodic frames, `interval_ms` 250–60000. One stream per session. |
+| server → client | `permission.state` | Sent after `welcome` and after each `permission.set`. |
+| server → client | `monitors` | Display list, in virtual-desktop coordinates (can be negative). |
+| server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
 protocol. `npm run gen:schemas` exports them to `shared/schemas/messages.schema.json` and generates
@@ -74,6 +81,26 @@ sides can't drift.
 - Reconnect delays follow exponential backoff with 50–100% jitter: 0.5 s, 1 s, 2 s, and so on, capped
   at 10 s. A successful `welcome` resets the backoff.
 - A 4401 close stops retrying, because the same token can never succeed.
+
+## Screen capture (Phase 2)
+
+- **Permission first.** Nothing is captured until the user ticks **Allow screen capture**. Every
+  request without it gets `permission_denied`. The flag lives in backend memory and applies
+  app-wide: it survives a reconnect but resets on every backend start. It is never written to disk.
+- **In memory only.** `app/perception/capture.py` uses mss to grab a display, Pillow to downscale
+  it (default 1280 px wide) and encode a JPEG. Nothing is written to disk.
+- **Off the event loop.** Capture runs in `asyncio.to_thread`, with one mss handle per call
+  because mss handles are not thread-safe.
+- **Backpressure.** A stream awaits each send before sleeping for the interval. A slow client
+  therefore slows the stream down instead of building a queue. A send lock stops stream frames from
+  interleaving with replies. A capture error ends the stream.
+- **Active window.** `app/perception/windows.py` uses ctypes to get the foreground window's title,
+  process name and rectangle, so there's no pywin32 dependency.
+- **DPI.** The backend calls `SetProcessDpiAwareness(2)` (per-monitor) at startup, so sizes are
+  physical pixels on scaled displays. That matters for Phase 4 input.
+- **Self-capture.** The app window uses `setContentProtection(true)`
+  (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+), so it is left out of its own screenshots. It is
+  also hidden from other screen recorders.
 
 ## Electron security
 
@@ -110,7 +137,7 @@ app/
   schemas/          protocol models + JSON Schema export
 ```
 
-The layer packages from the plan (`perception/`, `agent/`, `automation/`, `voice/`, `safety/`, and
+The remaining layer packages (`agent/`, `automation/`, `voice/`, `safety/`, and
 so on) are added in the phase that first puts code in them, so there are no empty placeholders.
 The module is named `logging_setup` rather than `logging` to avoid confusion with the standard
 library module.
@@ -129,6 +156,8 @@ library module.
 | vitest, jsdom, @testing-library/* | Unit and component tests. |
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
+| mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| pillow (Phase 2) | Resize and JPEG-encode frames. OpenCV waits for change detection (Phase 7). |
 
 shadcn/ui and Zustand are deferred until the Phase 8 UI needs them. Phase 1 state is a single
 connection object, which `useSyncExternalStore` handles fine.
