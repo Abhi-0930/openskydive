@@ -96,7 +96,11 @@
             "protocol_mismatch",
             "permission_denied",
             "invalid_monitor",
-            "capture_failed"
+            "capture_failed",
+            "model_unavailable",
+            "model_unsupported",
+            "model_error",
+            "busy"
           ],
           "title": "Code",
           "type": "string"
@@ -184,6 +188,226 @@
         "client"
       ],
       "title": "HelloPayload",
+      "type": "object"
+    },
+    "ModelInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "context_length": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Context Length"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tools"
+        },
+        "vision": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vision"
+        }
+      },
+      "required": [
+        "name",
+        "size_bytes",
+        "vision",
+        "tools",
+        "context_length"
+      ],
+      "title": "ModelInfo",
+      "type": "object"
+    },
+    "ModelSelect": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ModelSelectPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "model.select",
+          "default": "model.select",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ModelSelect",
+      "type": "object"
+    },
+    "ModelSelectPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ModelSelectPayload",
+      "type": "object"
+    },
+    "Models": {
+      "additionalProperties": false,
+      "description": "Reply to models.list and model.select.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/ModelsPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "models",
+          "default": "models",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "Models",
+      "type": "object"
+    },
+    "ModelsList": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "models.list",
+          "default": "models.list",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "ModelsList",
+      "type": "object"
+    },
+    "ModelsPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "description": "False when Ollama is not reachable",
+          "title": "Available",
+          "type": "boolean"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelInfo"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "selected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Selected"
+        }
+      },
+      "required": [
+        "available",
+        "error",
+        "models",
+        "selected"
+      ],
+      "title": "ModelsPayload",
       "type": "object"
     },
     "Monitor": {
@@ -868,6 +1092,204 @@
       "title": "TaskProgressPayload",
       "type": "object"
     },
+    "VisionAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VisionAnswerPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "vision.answer",
+          "default": "vision.answer",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VisionAnswer",
+      "type": "object"
+    },
+    "VisionAnswerPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        },
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "image_height": {
+          "title": "Image Height",
+          "type": "integer"
+        },
+        "image_width": {
+          "title": "Image Width",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Observations",
+          "type": "array"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "observations",
+        "request_id",
+        "model",
+        "duration_ms",
+        "image_width",
+        "image_height"
+      ],
+      "title": "VisionAnswerPayload",
+      "type": "object"
+    },
+    "VisionAsk": {
+      "additionalProperties": false,
+      "description": "Capture the screen and ask the selected model about it. Cancel with task.cancel(id).",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VisionAskPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "vision.ask",
+          "default": "vision.ask",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VisionAsk",
+      "type": "object"
+    },
+    "VisionAskPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "max_width": {
+          "default": 1024,
+          "maximum": 2048,
+          "minimum": 320,
+          "title": "Max Width",
+          "type": "integer"
+        },
+        "monitor": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Monitor",
+          "type": "integer"
+        },
+        "question": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "monitor",
+        "max_width"
+      ],
+      "title": "VisionAskPayload",
+      "type": "object"
+    },
+    "VisionDelta": {
+      "additionalProperties": false,
+      "description": "Raw model output as it streams (JSON text); the parsed result follows in vision.answer.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VisionDeltaPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "vision.delta",
+          "default": "vision.delta",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VisionDelta",
+      "type": "object"
+    },
+    "VisionDeltaPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "text"
+      ],
+      "title": "VisionDeltaPayload",
+      "type": "object"
+    },
     "Welcome": {
       "additionalProperties": false,
       "properties": {
@@ -933,13 +1355,16 @@
       "discriminator": {
         "mapping": {
           "hello": "#/$defs/Hello",
+          "model.select": "#/$defs/ModelSelect",
+          "models.list": "#/$defs/ModelsList",
           "monitors.list": "#/$defs/MonitorsList",
           "permission.set": "#/$defs/PermissionSet",
           "ping": "#/$defs/Ping",
           "screen.capture": "#/$defs/ScreenCapture",
           "screen.stream.start": "#/$defs/ScreenStreamStart",
           "screen.stream.stop": "#/$defs/ScreenStreamStop",
-          "task.cancel": "#/$defs/TaskCancel"
+          "task.cancel": "#/$defs/TaskCancel",
+          "vision.ask": "#/$defs/VisionAsk"
         },
         "propertyName": "type"
       },
@@ -967,6 +1392,15 @@
         },
         {
           "$ref": "#/$defs/ScreenStreamStop"
+        },
+        {
+          "$ref": "#/$defs/ModelsList"
+        },
+        {
+          "$ref": "#/$defs/ModelSelect"
+        },
+        {
+          "$ref": "#/$defs/VisionAsk"
         }
       ],
       "title": "Client"
@@ -975,11 +1409,14 @@
       "discriminator": {
         "mapping": {
           "error": "#/$defs/ServerError",
+          "models": "#/$defs/Models",
           "monitors": "#/$defs/Monitors",
           "permission.state": "#/$defs/PermissionState",
           "pong": "#/$defs/Pong",
           "screen.frame": "#/$defs/ScreenFrame",
           "task.progress": "#/$defs/TaskProgress",
+          "vision.answer": "#/$defs/VisionAnswer",
+          "vision.delta": "#/$defs/VisionDelta",
           "welcome": "#/$defs/Welcome"
         },
         "propertyName": "type"
@@ -1005,6 +1442,15 @@
         },
         {
           "$ref": "#/$defs/ScreenFrame"
+        },
+        {
+          "$ref": "#/$defs/Models"
+        },
+        {
+          "$ref": "#/$defs/VisionDelta"
+        },
+        {
+          "$ref": "#/$defs/VisionAnswer"
         }
       ],
       "title": "Server"
