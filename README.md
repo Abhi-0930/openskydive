@@ -4,7 +4,9 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 6 (voice).** Hold **Hold to talk** and say a task, or type it.
+> **Status: Phase 7 (real-time).** Follow-up questions keep context, the model stays loaded, the
+> agent waits for the screen to settle and shows live progress, and saying "stop" cancels a task.
+> Phase 6 (voice): Hold **Hold to talk** and say a task, or type it.
 > Speech is recognised and spoken locally (faster-whisper, Piper). Give OpenSkydive a task in plain words. It looks at the screen,
 > plans, asks before doing anything risky, acts with allowlisted mouse, keyboard, UI Automation
 > and browser actions, and checks the screen after every step. It stops on its own after repeated
@@ -148,7 +150,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 4. **Computer control**: mouse, keyboard, UI Automation, browser automation, action validation, emergency stop. ✅
 5. **Agent orchestration**: task sessions, planning, confirmation, observation, verification, bounded retries, cancellation. ✅
 6. **Voice**: push-to-talk, microphone selection, faster-whisper, Piper, spoken replies, interruption. ✅
-7. Real-time: event-driven perception, streaming, interruption.
+7. **Real-time**: event-driven perception, streaming progress, lower latency, voice interruption. ✅
 8. Desktop experience: floating assistant, tray, settings, history, permissions.
 9. Packaging: Windows installer, release workflow.
 
