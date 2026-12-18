@@ -6,6 +6,7 @@ datas, binaries, hiddenimports = [], [], []
 # Packages that load code, DLLs or data files dynamically (models, drivers, COM, lazy imports).
 for package in (
     "uvicorn",  # protocol/loop implementations are imported by name
+    "anthropic",  # optional cloud model (lazy-loaded resources)
     "faster_whisper",  # bundled Silero VAD model
     "ctranslate2",  # native inference DLLs
     "onnxruntime",
