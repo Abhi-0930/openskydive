@@ -24,6 +24,11 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await expect(shot).toBeVisible({ timeout: 10_000 })
   expect(await shot.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
 
+  // Phase 7: watching reports changes (with the active window) without sending images.
+  await window.getByRole('checkbox', { name: /Watch for changes/ }).check()
+  await expect(window.getByText(/Changed at .* · Active:/)).toBeVisible({ timeout: 5_000 })
+  await window.getByRole('checkbox', { name: /Watch for changes/ }).uncheck()
+
   // Phase 3: the vision panel loads its model list (or explains that Ollama is not running).
   const vision = window.getByRole('region', { name: 'Ask about the screen' })
   await expect(vision.getByText(/Ollama is not running/).or(vision.locator('select:enabled'))).toBeVisible()
