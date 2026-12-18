@@ -16,8 +16,6 @@ from app.schemas.messages import (
     ErrorPayload,
     Monitors,
     MonitorsPayload,
-    PermissionState,
-    PermissionStatePayload,
     ScreenFrame,
     ScreenFramePayload,
     ServerError,
@@ -33,23 +31,18 @@ class ScreenSession:
         self._send = send
         # App-wide, in memory: survives reconnects, resets when the backend restarts.
         self._state = app_state
+        self.app_state = app_state
         self._stream: asyncio.Task[None] | None = None
 
     @property
     def allowed(self) -> bool:
         return bool(self._state.screen_capture_allowed)
 
-    async def send_permission_state(self) -> None:
-        await self._send(
-            PermissionState(payload=PermissionStatePayload(screen_capture=self.allowed))
-        )
-
     async def set_permission(self, allowed: bool) -> None:
         self._state.screen_capture_allowed = allowed
         log.info("Screen capture permission %s", "granted" if allowed else "revoked")
         if not allowed:
             self.stop_stream()
-        await self.send_permission_state()
 
     async def send_monitors(self) -> None:
         monitors = await asyncio.to_thread(list_monitors)
