@@ -31,7 +31,7 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await expect(allowScreen).toBeChecked()
   await tab(window, 'Tools')
   const tools = window.getByRole('tabpanel', { name: 'Tools' })
-  await tools.getByRole('button', { name: 'Capture' }).click()
+  await tools.getByRole('button', { name: 'Capture', exact: true }).click()
   const shot = tools.getByRole('img', { name: /Screenshot of display/ })
   await expect(shot).toBeVisible({ timeout: 10_000 })
   expect(await shot.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
@@ -52,6 +52,8 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await control.getByRole('button', { name: /Stop/ }).click()
   await expect(allowControl).not.toBeChecked()
 
+  await expect(tools.getByRole('region', { name: 'Phone tools' })).toBeVisible()
+
   // Phase 8: the action and the permission changes are on the activity timeline.
   await tab(window, 'Activity')
   const timeline = window.getByRole('region', { name: 'Activity timeline' })
@@ -71,6 +73,11 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   // Phase 6 + 8: microphones are listed in Settings.
   await tab(window, 'Settings')
   await expect.poll(() => settings.getByRole('combobox', { name: 'Microphone' }).locator('option').count()).toBeGreaterThan(1)
+
+  // Phase 10: the phone section reports real adb state (a phone may or may not be plugged in).
+  const phone = settings.getByRole('region', { name: 'Phone' })
+  await expect(phone.getByText(/No phone connected|— connected|Allow USB debugging|ADB was not found/).first()).toBeVisible({ timeout: 15_000 })
+  await expect(phone.getByRole('checkbox', { name: /Allow phone control/ })).not.toBeChecked()
 
   // Phase 8: the compact floating bar shows status, push-to-talk and Stop, and stays on top.
   await window.getByRole('button', { name: 'Compact view' }).click()
