@@ -4,8 +4,9 @@ An open-source, Windows-first AI desktop assistant that will observe the screen,
 text instructions, control the computer through an allowlisted set of actions, and verify the
 result of each step. Local models first (Ollama); cloud providers optional.
 
-> **Status: Phase 1 (foundation).** The desktop app launches, starts the Python backend, and holds an
-> authenticated WebSocket connection to it. No screen capture, models, automation or voice yet.
+> **Status: Phase 2 (screen capture).** The desktop app starts the Python backend, connects over an
+> authenticated WebSocket, and once you tick **Allow screen capture**, shows on-demand or periodic
+> screenshots of a chosen display, plus the active window. No models, automation or voice yet.
 > See the [roadmap](#roadmap).
 
 ## Requirements
@@ -103,7 +104,7 @@ See [docs/architecture.md](docs/architecture.md) for how the pieces fit together
 ## Roadmap
 
 1. **Foundation**: Electron app, FastAPI backend, authenticated WebSocket, health checks, logging, tests. ✅
-2. Screen capture: screenshots, monitor selection, resizing, active window.
+2. **Screen capture**: screenshots, monitor selection, resizing, active window, capture interval. ✅
 3. Vision model: model abstraction, Ollama, screenshot Q&A.
 4. Computer control: mouse, keyboard, UI Automation, browser automation, action validation.
 5. Agent orchestration: task sessions, planning, verification, retries, cancellation.
