@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from pydantic import TypeAdapter
 
-from app.agent.loop import Agent, Observation, Task, _to_screen
+from app.agent.loop import Agent, Observation, Task
 from app.agent.models import AgentAction, AgentStep
+from app.agent.targets import DesktopTarget, _desktop_to_screen
 from app.automation import desktop
 from app.automation.executor import Executor
 from app.config import Settings
@@ -75,9 +76,9 @@ def fake_observation(shade: int = 0) -> Observation:
     return Observation(
         image_b64="",
         image_size=(1024, 640),
-        monitor=Monitor(1, 0, 0, 1920, 1200),
-        active_window="Some App",
-        windows=["Some App"],
+        screen=Monitor(1, 0, 0, 1920, 1200),
+        active="Some App",
+        context=["Open windows: Some App"],
         elements=[{"element_id": 0, "control_type": "Button", "name": "OK"}],
         thumbnail=Image.new("L", (64, 40), shade),
     )
@@ -129,7 +130,7 @@ def make_agent(
     agent = Agent(
         model,
         "scripted",
-        executor,
+        DesktopTarget(executor),
         confirm=confirm,
         emit_step=step,
         emit_progress=progress,
@@ -190,8 +191,19 @@ async def test_gives_up_after_consecutive_failures(executor: Executor) -> None:
     assert "inspect_ui_elements first" in (log["steps"][0].actions[0].error or "")
 
 
+async def test_repeating_the_same_actions_counts_as_failure(executor: Executor) -> None:
+    model = ScriptedModel([decision([WAIT])], repeat_last=True)  # never claims a failure
+    agent, log = make_agent(model, executor)
+    outcome, message = await agent.run(Task("t", "x", 10))
+    assert outcome == "failed" and "3 unsuccessful steps" in message
+    assert len(log["steps"]) == 4  # step 1 is new, steps 2-4 repeat it
+    assert "REPEATED the previous step" in model.calls[2][1]["content"]
+
+
 async def test_step_limit(executor: Executor) -> None:
-    model = ScriptedModel([decision([WAIT], ok=True)], repeat_last=True)
+    model = ScriptedModel(
+        [decision([{"type": "wait", "seconds": 0.05 + i / 100}], ok=True) for i in range(3)]
+    )
     agent, _ = make_agent(model, executor)
     outcome, message = await agent.run(Task("t", "x", 3))
     assert outcome == "failed" and "3-step limit" in message
@@ -278,11 +290,11 @@ async def test_revoked_permission_cancels(executor: Executor) -> None:
 
 def test_screenshot_coordinates_map_to_screen() -> None:
     obs = fake_observation()
-    obs.monitor = Monitor(2, -1920, 0, 1920, 1200)  # a display left of the primary one
-    click = _to_screen(agent_action({"type": "click", "target": {"x": 512, "y": 320}}), obs)
+    obs.screen = Monitor(2, -1920, 0, 1920, 1200)  # a display left of the primary one
+    click = _desktop_to_screen(agent_action({"type": "click", "target": {"x": 512, "y": 320}}), obs)
     assert click.target.model_dump() == {"x": -960, "y": 600}  # type: ignore[union-attr]
     keep = agent_action({"type": "click", "target": {"element_id": 4}})
-    assert _to_screen(keep, obs) is keep
+    assert _desktop_to_screen(keep, obs) is keep
 
 
 def test_guard_refuses_own_window(monkeypatch: pytest.MonkeyPatch) -> None:
