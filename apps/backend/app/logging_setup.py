@@ -20,6 +20,14 @@ def configure_logging(level: str, log_dir: Path) -> Path:
     root = logging.getLogger()
     root.handlers[:] = [console, file]
     root.setLevel(level)
+    # Every automation action, also in its own file. Typed text and full URLs are redacted upstream.
+    audit_file = RotatingFileHandler(
+        log_dir / "audit.log", maxBytes=1_000_000, backupCount=5, encoding="utf-8"
+    )
+    audit_file.setFormatter(formatter)
+    audit = logging.getLogger("openskydive.audit")
+    audit.handlers[:] = [audit_file]
+    audit.setLevel(logging.INFO)
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         uv_logger = logging.getLogger(name)
         uv_logger.handlers.clear()
