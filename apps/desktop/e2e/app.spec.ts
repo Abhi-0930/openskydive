@@ -74,6 +74,9 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await tab(window, 'Settings')
   await expect.poll(() => settings.getByRole('combobox', { name: 'Microphone' }).locator('option').count()).toBeGreaterThan(1)
 
+  // Cloud model: screenshots never go to Anthropic until this is turned on (off every launch).
+  await expect(settings.getByRole('checkbox', { name: /Allow sending screenshots to the cloud model/ })).not.toBeChecked()
+
   // Phase 10: the phone section reports real adb state (a phone may or may not be plugged in).
   const phone = settings.getByRole('region', { name: 'Phone' })
   await expect(phone.getByText(/No phone connected|— connected|Allow USB debugging|ADB was not found/).first()).toBeVisible({ timeout: 15_000 })
