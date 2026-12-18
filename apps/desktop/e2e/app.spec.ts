@@ -14,6 +14,14 @@ test('app launches, starts the backend, connects, and stops the backend on quit'
   await expect(window.getByText(/^v\d+\.\d+\.\d+$/)).toBeVisible()
   expect(port).not.toBeNull()
 
+  // Phase 2: capture is blocked until allowed, then a real screenshot is shown.
+  await expect(window.getByRole('button', { name: 'Capture' })).toBeDisabled()
+  await window.getByRole('checkbox', { name: 'Allow screen capture' }).check()
+  await window.getByRole('button', { name: 'Capture' }).click()
+  const shot = window.getByRole('img', { name: /Screenshot of display/ })
+  await expect(shot).toBeVisible({ timeout: 10_000 })
+  expect(await shot.evaluate((img) => (img as unknown as { naturalWidth: number }).naturalWidth)).toBeGreaterThan(0)
+
   // The renderer's sandbox: no Node globals.
   expect(await window.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe('undefined')
 
