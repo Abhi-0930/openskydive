@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react'
+import { type BackendClient, envelope } from '../../services/ws/client'
+import type { Monitor, ScreenFramePayload } from '../../services/ws/messages.gen'
+
+const MAX_WIDTH = 1280
+const INTERVALS = [1000, 2000, 5000]
+
+/** Screen-capture permission, one-shot capture, live preview. Mounted only while connected. */
+export function ScreenPanel({ client }: { client: BackendClient }) {
+  const [allowed, setAllowed] = useState(() => client.last('permission.state')?.payload.screen_capture ?? false)
+  const [monitors, setMonitors] = useState<Monitor[]>([])
+  const [monitor, setMonitor] = useState(1)
+  const [intervalMs, setIntervalMs] = useState(2000)
+  const [live, setLive] = useState(false)
+  const [frame, setFrame] = useState<ScreenFramePayload | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const off = client.onMessage((msg) => {
+      if (msg.type === 'permission.state') {
+        setAllowed(msg.payload.screen_capture)
+        if (!msg.payload.screen_capture) setLive(false)
+      } else if (msg.type === 'monitors') setMonitors(msg.payload.monitors)
+      else if (msg.type === 'screen.frame') {
+        setFrame(msg.payload)
+        setError(null)
+      } else if (msg.type === 'error' && msg.payload.code !== 'unknown_task') {
+        setError(msg.payload.message)
+        setLive(false) // the backend ends a stream on any capture error
+      }
+    })
+    client.send({ ...envelope('monitors.list'), payload: {} })
+    return off
+  }, [client])
+
+  const setPermission = (screen_capture: boolean) =>
+    client.send({ ...envelope('permission.set'), payload: { screen_capture } })
+  const captureOnce = () =>
+    client.send({ ...envelope('screen.capture'), payload: { monitor, max_width: MAX_WIDTH, quality: 70 } })
+  const toggleLive = () => {
+    if (live) client.send({ ...envelope('screen.stream.stop'), payload: {} })
+    else
+      client.send({
+        ...envelope('screen.stream.start'),
+        payload: { monitor, max_width: MAX_WIDTH, quality: 70, interval_ms: intervalMs },
+      })
+    setLive(!live)
+  }
+
+  return (
+    <section aria-label="Screen" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={allowed} onChange={(e) => setPermission(e.target.checked)} />
+        Allow screen capture
+      </label>
+      <p className="text-xs text-zinc-500">Screenshots stay on this computer and are not saved to disk.</p>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex items-center gap-1">
+          Display
+          <select
+            value={monitor}
+            disabled={live}
+            onChange={(e) => setMonitor(Number(e.target.value))}
+            className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+          >
+            {monitors.map((m) => (
+              <option key={m.index} value={m.index}>
+                {m.index === 0 ? 'All displays' : `Display ${m.index}`} ({m.width}×{m.height})
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" disabled={!allowed || live} onClick={captureOnce} className="btn">
+          Capture
+        </button>
+        <label className="flex items-center gap-1">
+          Every
+          <select
+            value={intervalMs}
+            disabled={live}
+            onChange={(e) => setIntervalMs(Number(e.target.value))}
+            className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+          >
+            {INTERVALS.map((ms) => (
+              <option key={ms} value={ms}>
+                {ms / 1000}s
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" disabled={!allowed} onClick={toggleLive} aria-pressed={live} className="btn">
+          {live ? 'Stop live' : 'Start live'}
+        </button>
+      </div>
+
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {frame && (
+        <figure className="flex flex-col gap-1">
+          <img
+            src={`data:${frame.mime};base64,${frame.data}`}
+            alt={`Screenshot of display ${frame.monitor.index}`}
+            className="w-full rounded border border-zinc-200 dark:border-zinc-800"
+          />
+          <figcaption className="text-xs text-zinc-500">
+            {frame.width}×{frame.height} · {new Date(frame.captured_at).toLocaleTimeString()}
+            {frame.active_window && ` · Active: ${frame.active_window.title || frame.active_window.process_name}`}
+          </figcaption>
+        </figure>
+      )}
+    </section>
+  )
+}
