@@ -55,8 +55,13 @@ class AgentDecision(_Model):
     done: bool = Field(description="True only when the task is visibly complete")
     final_message: str = Field(description="When done: a one-sentence result for the user")
     plan: list[str] = Field(max_length=10, description="Remaining steps, short")
-    actions: list[AgentAction] = Field(max_length=3, description="Next 0-3 actions")
+    actions: list[AgentAction] = Field(
+        max_length=5, description="Next 0-5 actions; batch them when confident"
+    )
     expectation: str = Field(description="What the screen should show after these actions")
+    expected_text: str = Field(
+        description="Exact short text that should then be visible (e.g. '42'); empty if none"
+    )
     consequential: bool = Field(
         description="True if the actions send, post, delete, buy, or cannot be undone"
     )
@@ -67,6 +72,9 @@ class AgentStep(_Model):
     active_window: str | None
     screen_changed: bool | None = Field(description="Since the previous step; null on step 1")
     previous_step_succeeded: bool | None
+    text_verified: bool | None = Field(
+        description="Was the previous step's expected text found on screen? null = not checked"
+    )
     verification_note: str
     plan: list[str]
     expectation: str
@@ -79,7 +87,7 @@ class PhoneDecision(AgentDecision):
     """Same shape; only the phone's action allowlist is offered."""
 
     actions: list[PhoneAction] = Field(  # type: ignore[assignment]  # narrowed on purpose
-        max_length=3, description="Next 0-3 actions"
+        max_length=5, description="Next 0-5 actions; batch them when confident"
     )
 
 
