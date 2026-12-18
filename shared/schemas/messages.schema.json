@@ -456,6 +456,25 @@
       "title": "AgentStep",
       "type": "object"
     },
+    "AudioDevice": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "name"
+      ],
+      "title": "AudioDevice",
+      "type": "object"
+    },
     "AutomationStop": {
       "additionalProperties": false,
       "description": "Emergency stop: abort running actions and revoke the automation permission.",
@@ -742,7 +761,8 @@
             "model_unavailable",
             "model_unsupported",
             "model_error",
-            "busy"
+            "busy",
+            "voice_error"
           ],
           "title": "Code",
           "type": "string"
@@ -2606,6 +2626,430 @@
       "title": "VisionDeltaPayload",
       "type": "object"
     },
+    "VoiceDevices": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VoiceDevicesPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.devices",
+          "default": "voice.devices",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceDevices",
+      "type": "object"
+    },
+    "VoiceDevicesList": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.devices.list",
+          "default": "voice.devices.list",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceDevicesList",
+      "type": "object"
+    },
+    "VoiceDevicesPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "default_input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default Input"
+        },
+        "default_output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default Output"
+        },
+        "inputs": {
+          "items": {
+            "$ref": "#/$defs/AudioDevice"
+          },
+          "title": "Inputs",
+          "type": "array"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/AudioDevice"
+          },
+          "title": "Outputs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inputs",
+        "outputs",
+        "default_input",
+        "default_output"
+      ],
+      "title": "VoiceDevicesPayload",
+      "type": "object"
+    },
+    "VoiceListenStart": {
+      "additionalProperties": false,
+      "description": "Push-to-talk pressed: start recording (and stop any speech playing).",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VoiceListenStartPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.listen.start",
+          "default": "voice.listen.start",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceListenStart",
+      "type": "object"
+    },
+    "VoiceListenStartPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Input device index; null = default",
+          "title": "Device"
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "title": "VoiceListenStartPayload",
+      "type": "object"
+    },
+    "VoiceListenStop": {
+      "additionalProperties": false,
+      "description": "Push-to-talk released: stop recording and transcribe.",
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.listen.stop",
+          "default": "voice.listen.stop",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceListenStop",
+      "type": "object"
+    },
+    "VoiceSpeak": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VoiceSpeakPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.speak",
+          "default": "voice.speak",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceSpeak",
+      "type": "object"
+    },
+    "VoiceSpeakPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Device"
+        },
+        "text": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "device"
+      ],
+      "title": "VoiceSpeakPayload",
+      "type": "object"
+    },
+    "VoiceState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VoiceStatePayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.state",
+          "default": "voice.state",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceState",
+      "type": "object"
+    },
+    "VoiceStatePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "listening": {
+          "title": "Listening",
+          "type": "boolean"
+        },
+        "speaking": {
+          "title": "Speaking",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "listening",
+        "speaking"
+      ],
+      "title": "VoiceStatePayload",
+      "type": "object"
+    },
+    "VoiceStopSpeaking": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/EmptyPayload",
+          "default": {}
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.stop_speaking",
+          "default": "voice.stop_speaking",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceStopSpeaking",
+      "type": "object"
+    },
+    "VoiceTranscript": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/VoiceTranscriptPayload"
+        },
+        "ts": {
+          "description": "Unix epoch milliseconds",
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "voice.transcript",
+          "default": "voice.transcript",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "type",
+        "payload"
+      ],
+      "title": "VoiceTranscript",
+      "type": "object"
+    },
+    "VoiceTranscriptPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_ms": {
+          "title": "Audio Ms",
+          "type": "integer"
+        },
+        "language": {
+          "title": "Language",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "transcribe_ms": {
+          "title": "Transcribe Ms",
+          "type": "integer"
+        },
+        "truncated": {
+          "description": "Recording hit the 30 s limit",
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "language",
+        "audio_ms",
+        "transcribe_ms",
+        "truncated"
+      ],
+      "title": "VoiceTranscriptPayload",
+      "type": "object"
+    },
     "Wait": {
       "additionalProperties": false,
       "properties": {
@@ -2707,7 +3151,12 @@
           "task.cancel": "#/$defs/TaskCancel",
           "task.confirm.reply": "#/$defs/TaskConfirmReply",
           "task.start": "#/$defs/TaskStart",
-          "vision.ask": "#/$defs/VisionAsk"
+          "vision.ask": "#/$defs/VisionAsk",
+          "voice.devices.list": "#/$defs/VoiceDevicesList",
+          "voice.listen.start": "#/$defs/VoiceListenStart",
+          "voice.listen.stop": "#/$defs/VoiceListenStop",
+          "voice.speak": "#/$defs/VoiceSpeak",
+          "voice.stop_speaking": "#/$defs/VoiceStopSpeaking"
         },
         "propertyName": "type"
       },
@@ -2756,6 +3205,21 @@
         },
         {
           "$ref": "#/$defs/TaskConfirmReply"
+        },
+        {
+          "$ref": "#/$defs/VoiceDevicesList"
+        },
+        {
+          "$ref": "#/$defs/VoiceListenStart"
+        },
+        {
+          "$ref": "#/$defs/VoiceListenStop"
+        },
+        {
+          "$ref": "#/$defs/VoiceSpeak"
+        },
+        {
+          "$ref": "#/$defs/VoiceStopSpeaking"
         }
       ],
       "title": "Client"
@@ -2776,6 +3240,9 @@
           "task.step": "#/$defs/TaskStep",
           "vision.answer": "#/$defs/VisionAnswer",
           "vision.delta": "#/$defs/VisionDelta",
+          "voice.devices": "#/$defs/VoiceDevices",
+          "voice.state": "#/$defs/VoiceState",
+          "voice.transcript": "#/$defs/VoiceTranscript",
           "welcome": "#/$defs/Welcome"
         },
         "propertyName": "type"
@@ -2822,6 +3289,15 @@
         },
         {
           "$ref": "#/$defs/TaskConfirm"
+        },
+        {
+          "$ref": "#/$defs/VoiceDevices"
+        },
+        {
+          "$ref": "#/$defs/VoiceState"
+        },
+        {
+          "$ref": "#/$defs/VoiceTranscript"
         }
       ],
       "title": "Server"
