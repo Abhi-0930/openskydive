@@ -13,6 +13,7 @@ from app.api import automation, permissions
 from app.api.screen import ScreenSession
 from app.api.tasks import TaskSession
 from app.api.vision import VisionSession
+from app.api.voice import VoiceSession
 from app.config import Settings
 from app.schemas.messages import (
     PROTOCOL_VERSION,
@@ -37,6 +38,11 @@ from app.schemas.messages import (
     TaskConfirmReply,
     TaskStart,
     VisionAsk,
+    VoiceDevicesList,
+    VoiceListenStart,
+    VoiceListenStop,
+    VoiceSpeak,
+    VoiceStopSpeaking,
     Welcome,
     WelcomePayload,
     client_message_adapter,
@@ -117,6 +123,7 @@ async def _handle(
     vision: VisionSession,
     auto: automation.AutomationSession,
     tasks: TaskSession,
+    voice: VoiceSession,
     msg: ClientMessage,
 ) -> None:
     if isinstance(msg, Ping):
@@ -157,6 +164,16 @@ async def _handle(
         await tasks.start(msg)
     elif isinstance(msg, TaskConfirmReply):
         await tasks.reply(msg)
+    elif isinstance(msg, VoiceDevicesList):
+        await voice.send_devices()
+    elif isinstance(msg, VoiceListenStart):
+        await voice.listen_start(msg)
+    elif isinstance(msg, VoiceListenStop):
+        await voice.listen_stop(msg.id)
+    elif isinstance(msg, VoiceSpeak):
+        await voice.speak(msg)
+    elif isinstance(msg, VoiceStopSpeaking):
+        voice.stop_speaking()
     elif isinstance(msg, AutomationStop):
         await automation.emergency_stop(screen.app_state)
 
@@ -203,6 +220,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
     vision = VisionSession(send, ws.app.state, screen)
     auto = automation.AutomationSession(send, ws.app.state, screen)
     tasks = TaskSession(send, ws.app.state, screen)
+    voice = VoiceSession(send, ws.app.state)
     ws.app.state.sessions.add(send)
     await send(permissions.permission_state(ws.app.state))
     try:
@@ -212,7 +230,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
             except ValidationError as e:
                 await send(_error("invalid_message", _describe(e)))
                 continue
-            await _handle(send, screen, vision, auto, tasks, msg)
+            await _handle(send, screen, vision, auto, tasks, voice, msg)
     except WebSocketDisconnect as e:
         log.info("WebSocket session %s disconnected (code %s)", session_id, e.code)
     finally:
@@ -220,4 +238,5 @@ async def ws_endpoint(ws: WebSocket) -> None:
         vision.close()
         auto.close()
         tasks.close()
+        voice.close()
         ws.app.state.sessions.discard(send)
