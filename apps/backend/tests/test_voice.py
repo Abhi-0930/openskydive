@@ -50,7 +50,7 @@ def test_speech_round_trip(spoken_task: np.ndarray) -> None:
 
 def test_missing_voice_model_is_a_clear_error(tmp_path: Path) -> None:
     with pytest.raises(VoiceError, match="Voice model not found"):
-        Speaker(tmp_path / "nope.onnx").synthesize("hi")
+        Speaker(tmp_path / "nope.onnx", auto_download=False).synthesize("hi")
 
 
 # --- over the WebSocket, with the microphone and speakers replaced ----------------------------
