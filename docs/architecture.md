@@ -1,6 +1,6 @@
 # Architecture
 
-This document covers what exists today (Phases 1–5) and the decisions behind it. Later phases add
+This document covers what exists today (Phases 1–6) and the decisions behind it. Later phases add
 sections as they land.
 
 ## Processes
@@ -62,6 +62,11 @@ Every message is a JSON envelope:
 | client → server | `task.confirm.reply` | `request_id`, `approved`. |
 | server → client | `task.confirm` | Proposed actions and what they should achieve. Unanswered after 2 minutes counts as declined. |
 | server → client | `task.step` | One `AgentStep`: the verdict on the previous step, whether the screen changed, the plan, the expectation, `ActionRecord`s, model time. |
+| client → server | `voice.devices.list` | Answered with `voice.devices`: inputs, outputs, defaults. |
+| client → server | `voice.listen.start` / `.stop` | Push-to-talk press and release. Start also interrupts any speech. Stop transcribes. |
+| client → server | `voice.speak` / `voice.stop_speaking` | Say text through the chosen output, or cut it off. |
+| server → client | `voice.state` | `{listening, speaking}`. |
+| server → client | `voice.transcript` | `text`, `language`, `audio_ms`, `transcribe_ms`, `truncated` (hit the 30 s cap). |
 | server → client | `screen.frame` | Base64 JPEG, size, `captured_at`, `active_window`, and `reply_to` (null for streams). |
 
 **One source of truth.** The Pydantic models in `apps/backend/app/schemas/messages.py` define the
@@ -300,6 +305,36 @@ adapter (with consent), is the real fix. The loop is model-agnostic.
 **One task at a time.** A task holds the automation lock for its whole run, so console batches
 get `busy` until it ends.
 
+## Voice (Phase 6)
+
+`app/voice/service.py`, all local:
+
+- **Capture.** `Recorder` opens the chosen input with sounddevice only between push-to-talk press
+  and release. It records 16 kHz mono (falling back to the device's native rate, resampled) into
+  memory, capped at 30 s. Closing a session never leaves the microphone open.
+- **Speech-to-text.** `Transcriber` uses faster-whisper `base.en` on CPU in int8, loaded on first
+  use. Its built-in voice activity detection trims silence. Transcripts are sent to the app, never
+  logged: the log records only length and timings.
+- **Text-to-speech.** `Speaker` uses Piper `en_US-lessac-medium` (ONNX, CPU). Playback runs on a
+  thread. `stop()` interrupts it, and so does pressing push-to-talk (barge-in). A stop that
+  arrives before playback actually starts is remembered, so speech can't sneak past an interrupt.
+- **Models.** Both live in `apps/backend/data/voice` (git-ignored, on the project drive) rather
+  than the user cache, because drive C was nearly full.
+- **Measured here.** For a 2.7 s spoken command, transcription takes 1.1 s once the model is
+  loaded, or 5.2 s the first time (including loading). Synthesizing a short sentence takes 1.5 s on
+  first use. Voice adds seconds; the vision model still dominates task time.
+
+**From voice to task.** The UI owns the routing:
+
+- The task panel puts each transcript in its task box and starts it when **Start tasks from
+  voice** is ticked (the default). Risky actions still need confirmation.
+- The voice bar reads out final task results and vision answers when **Speak replies** is ticked.
+  Progress lines are not read out.
+
+**Tested.** Piper speaks a task sentence and Whisper transcribes it back (no microphone needed),
+push-to-talk and barge-in flows run with stand-in devices, and an opt-in test records from the real
+microphone.
+
 ## Electron security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. The e2e test checks that
@@ -335,7 +370,7 @@ app/
   schemas/          protocol models + JSON Schema export
 ```
 
-The remaining layer packages (`voice/`, `safety/`, and
+The remaining layer packages (`safety/` and
 so on) are added in the phase that first puts code in them, so there are no empty placeholders.
 The module is named `logging_setup` rather than `logging` to avoid confusion with the standard
 library module.
@@ -355,6 +390,9 @@ library module.
 | @playwright/test | End-to-end tests against the real Electron app. |
 | json-schema-to-typescript | Generates the TS protocol types from the shared schema. |
 | mss (Phase 2) | Fast, dependency-free multi-monitor capture on Windows (GDI BitBlt). |
+| sounddevice (Phase 6) | Microphone capture and playback (PortAudio, bundled in the Windows wheel). |
+| faster-whisper (Phase 6) | Local speech-to-text (CTranslate2, int8 on CPU) with built-in voice activity detection. |
+| piper-tts (Phase 6) | Local text-to-speech (ONNX Runtime; bundles espeak-ng). |
 | pywinauto (Phase 4) | Windows UI Automation tree, plus SendInput-based mouse and keyboard. It brings in comtypes and pywin32. |
 | playwright (Phase 4) | Browser automation. It drives the installed Edge (`channel="msedge"`), so no browser download is needed. |
 | httpx2 (Phase 3) | Async HTTP client with streaming for the Ollama API. It was already a test dependency, so it was promoted rather than adding another library. |
