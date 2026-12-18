@@ -9,6 +9,7 @@ What is operated (this desktop or a phone) is a Target (targets.py); the loop is
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -77,6 +78,7 @@ class Agent:
         failures = 0
         previous: Observation | None = None
         last_actions: list[Any] | None = None  # to catch a model proposing the same thing again
+        expected = ""  # text the last step said would appear; checked on the next look
         for index in range(1, task.max_steps + 1):
             if reason := self._stopped():
                 return "cancelled", reason
@@ -88,19 +90,25 @@ class Agent:
             changed = (
                 None if previous is None else screen_changed(previous.thumbnail, obs.thumbnail)
             )
+            text_check = text_on_screen(expected, obs)
             await self._progress(f"Step {index}: thinking")
             t0 = time.monotonic()
             try:
-                decision = await self._decide(task, index, obs, changed)
+                decision = await self._decide(task, index, obs, changed, expected, text_check)
             except (ModelError, ValidationError) as e:
                 return "failed", f"The model could not produce a valid next step: {e}"[:300]
             model_ms = round((time.monotonic() - t0) * 1000)
             if index == 1:  # nothing to verify yet, whatever a small model claims
                 decision.previous_step_succeeded = None
 
-            if decision.done:
-                await self._record(task, index, obs, changed, decision, [], None, model_ms)
+            if decision.done and text_check is not False:
+                await self._record(
+                    task, index, obs, changed, decision, [], None, model_ms, text_check
+                )
                 return "succeeded", decision.final_message or "Done."
+            if decision.done:
+                # The screen contradicts "done": the expected result is not there. Keep going.
+                decision.actions = []
 
             confirmed: bool | None = None
             if decision.actions and self._needs_confirmation(decision):
@@ -108,7 +116,9 @@ class Agent:
                 where = obs.active if self._target.name == "desktop" else self._target.name
                 confirmed = await self._confirm(decision.actions, _describe(decision), where)
                 if not confirmed:
-                    await self._record(task, index, obs, changed, decision, [], False, model_ms)
+                    await self._record(
+                        task, index, obs, changed, decision, [], False, model_ms, text_check
+                    )
                     return "cancelled", "You declined the proposed action."
                 await self._target.before_act(obs)
 
@@ -119,7 +129,7 @@ class Agent:
                 if rec.status != "succeeded":
                     break
             step = await self._record(
-                task, index, obs, changed, decision, records, confirmed, model_ms
+                task, index, obs, changed, decision, records, confirmed, model_ms, text_check
             )
 
             if any(r.status == "stopped" for r in records):
@@ -132,9 +142,12 @@ class Agent:
                 decision.previous_step_succeeded is False
                 or not decision.actions
                 or repeated
+                or text_check is False
                 or any(r.status != "succeeded" for r in step.actions)
             )
             last_actions = proposed
+            # Keep checking an unmet expectation until the model names a new one.
+            expected = decision.expected_text.strip() or (expected if text_check is False else "")
             failures = failures + 1 if step_failed else 0
             if failures >= MAX_CONSECUTIVE_FAILURES:
                 return "failed", f"Gave up after {failures} unsuccessful steps in a row."
@@ -152,13 +165,19 @@ class Agent:
         return any(self._target.needs_confirmation(a) for a in d.actions)
 
     async def _decide(
-        self, task: Task, index: int, obs: Observation, changed: bool | None
+        self,
+        task: Task,
+        index: int,
+        obs: Observation,
+        changed: bool | None,
+        expected: str = "",
+        text_check: bool | None = None,
     ) -> AgentDecision:
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": self._target.system_prompt},
             {
                 "role": "user",
-                "content": self._prompt(task, index, obs, changed),
+                "content": self._prompt(task, index, obs, changed, expected, text_check),
                 "images": [obs.image_b64],
             },
         ]
@@ -196,7 +215,15 @@ class Agent:
         except TimeoutError:
             raise ModelError(f"no decision within {self.decision_timeout_s:.0f} s") from None
 
-    def _prompt(self, task: Task, index: int, obs: Observation, changed: bool | None) -> str:
+    def _prompt(
+        self,
+        task: Task,
+        index: int,
+        obs: Observation,
+        changed: bool | None,
+        expected: str = "",
+        text_check: bool | None = None,
+    ) -> str:
         lines = [
             f"Task: {task.instruction}",
             f"Step {index} of at most {task.max_steps}.",
@@ -220,6 +247,9 @@ class Agent:
                 )
             if changed is not None:
                 lines.append(f"Screen changed since the last step: {'yes' if changed else 'no'}.")
+            if text_check is not None:
+                seen = "IS visible" if text_check else "is NOT visible (so not done yet)"
+                lines.append(f"Checked on screen: the expected text '{expected}' {seen}.")
         return "\n".join(lines)
 
     async def _record(
@@ -232,12 +262,14 @@ class Agent:
         records: list[Any],
         confirmed: bool | None,
         model_ms: int,
+        text_check: bool | None = None,
     ) -> AgentStep:
         step = AgentStep(
             index=index,
             active_window=obs.active,
             screen_changed=changed,
             previous_step_succeeded=d.previous_step_succeeded,
+            text_verified=text_check,
             verification_note=d.verification_note,
             plan=d.plan,
             expectation=d.expectation,
@@ -248,6 +280,17 @@ class Agent:
         task.steps.append(step)
         await self._emit_step(step)
         return step
+
+
+def text_on_screen(text: str, obs: Observation) -> bool | None:
+    """Deterministic check of a step's expected text against what the screen exposes.
+    None when there is nothing to check (no expectation, or no element list to read)."""
+    if not text or not obs.elements:
+        return None
+    # Whole-word match: "42" must not count as found inside "1242".
+    needle = re.compile(r"(?<!\w)" + re.escape(" ".join(text.lower().split())) + r"(?!\w)")
+    haystack = [obs.active or ""] + [str(e.get("name") or "") for e in obs.elements]
+    return any(needle.search(" ".join(h.lower().split())) for h in haystack)
 
 
 def _describe(d: AgentDecision) -> str:
