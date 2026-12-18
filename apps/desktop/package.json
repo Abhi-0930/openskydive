@@ -1,6 +1,7 @@
 {
   "name": "openskydive-desktop",
   "version": "0.1.0",
+  "productName": "OpenSkydive",
   "private": true,
   "description": "OpenSkydive desktop app (Electron + React)",
   "license": "MIT",
@@ -12,7 +13,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:e2e": "electron-vite build && playwright test",
-    "gen:schemas": "uv run --directory ../backend python -m app.schemas.export && node scripts/gen-types.mjs"
+    "gen:schemas": "uv run --directory ../backend python -m app.schemas.export && node scripts/gen-types.mjs",
+    "package:backend": "uv run --directory ../backend pyinstaller openskydive-backend.spec --noconfirm",
+    "package:dir": "electron-vite build && electron-builder --win --dir",
+    "package": "npm run package:backend && electron-vite build && electron-builder --win"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -29,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.3.0",
     "json-schema-to-typescript": "^16.0.0",
@@ -36,5 +41,45 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "author": "OpenSkydive contributors",
+  "build": {
+    "appId": "dev.openskydive.desktop",
+    "productName": "OpenSkydive",
+    "copyright": "Copyright (c) 2026 OpenSkydive contributors",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/openskydive-backend",
+        "to": "backend"
+      },
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "resources/tray.png",
+        "to": "tray.png"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "resources/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }
