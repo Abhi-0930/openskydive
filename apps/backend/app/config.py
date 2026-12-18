@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     vision_model: str | None = None
     # Screenshots go to the model server. Off-machine servers need this explicit opt-in.
     allow_remote_models: bool = False
+    # Run the automation browser without a window (tests/CI).
+    browser_headless: bool = False
 
     @model_validator(mode="after")
     def _remote_models_need_consent(self) -> "Settings":
