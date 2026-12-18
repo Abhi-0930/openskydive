@@ -45,6 +45,16 @@ function isTrustedSender(frameUrl: string | undefined): boolean {
   return frameUrl.startsWith('file://') || (isDev && !!devUrl && frameUrl.startsWith(devUrl))
 }
 
+ipcMain.on('window:attention', (event) => {
+  if (!isTrustedSender(event.senderFrame?.url)) return
+  const win = BrowserWindow.fromWebContents(event.sender)
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  win.flashFrame(true)
+})
+
 ipcMain.handle('backend:connection-info', async (event) => {
   if (!isTrustedSender(event.senderFrame?.url)) throw new Error('Untrusted sender')
   if (!backendReady) throw new Error('Backend not started')
