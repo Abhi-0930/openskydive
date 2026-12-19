@@ -7,7 +7,10 @@ const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digi
 export function ConversationView() {
   const conversation = useApp((s) => s.conversation)
   const end = useRef<HTMLLIElement>(null)
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [conversation.length])
+  // Braces matter: newer Chromium's scrollIntoView returns a Promise, which React would treat as a cleanup.
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [conversation.length])
 
   if (conversation.length === 0) {
     return <p className="text-[13px] text-fg-3">Ask about your screen or give a task, by typing or with Hold to talk</p>
