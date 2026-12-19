@@ -55,21 +55,21 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
   }
 
   return (
-    <section aria-label="Screen" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={allowed} onChange={(e) => setPermission(e.target.checked)} />
+    <section aria-label="Screen" className="panel flex flex-col gap-4">
+      <label className="flex items-center gap-3">
+        <input type="checkbox" className="switch mt-0" checked={allowed} onChange={(e) => setPermission(e.target.checked)} />
         Allow screen capture
       </label>
-      <p className="text-xs text-zinc-500">Screenshots stay on this computer and are not saved to disk.</p>
+      <p className="text-[12px] text-fg-3">Screenshots stay on this computer and are not saved to disk.</p>
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <label className="flex items-center gap-1">
           Display
           <select
             value={monitor}
             disabled={live}
             onChange={(e) => setMonitor(Number(e.target.value))}
-            className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+            className="select"
           >
             {monitors.map((m) => (
               <option key={m.index} value={m.index}>
@@ -87,7 +87,7 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
             value={intervalMs}
             disabled={live}
             onChange={(e) => setIntervalMs(Number(e.target.value))}
-            className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+            className="select"
           >
             {INTERVALS.map((ms) => (
               <option key={ms} value={ms}>
@@ -101,9 +101,10 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
         </button>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-3 text-[13px]">
         <input
           type="checkbox"
+          className="switch mt-0"
           checked={watching}
           disabled={!allowed}
           onChange={(e) => {
@@ -118,20 +119,20 @@ export function ScreenPanel({ client }: { client: BackendClient }) {
         Watch for changes (no images or model calls)
       </label>
       {watching && lastChange && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-[12px] text-fg-3">
           Changed at {new Date(lastChange.at).toLocaleTimeString()} · Active: {lastChange.window ?? 'none'}
         </p>
       )}
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-[13px] text-[#ff8a8d]">{error}</p>}
       {frame && (
         <figure className="flex flex-col gap-1">
           <img
             src={`data:${frame.mime};base64,${frame.data}`}
             alt={`Screenshot of display ${frame.monitor.index}`}
-            className="w-full rounded border border-zinc-200 dark:border-zinc-800"
+            className="w-full rounded-xl border border-fg/8 bg-deep"
           />
-          <figcaption className="text-xs text-zinc-500">
+          <figcaption className="text-[12px] text-fg-3">
             {frame.width}×{frame.height} · {new Date(frame.captured_at).toLocaleTimeString()}
             {frame.active_window && ` · Active: ${frame.active_window.title || frame.active_window.process_name}`}
           </figcaption>
