@@ -62,7 +62,9 @@ export function App() {
       }),
     [client, setExpanded, setView],
   )
-  useEffect(() => window.openskydive.setWindowMode(expanded ? 'expanded' : 'compact'), [expanded])
+  useEffect(() => {
+    window.openskydive.setWindowMode(expanded ? 'expanded' : 'compact')
+  }, [expanded])
 
   return (
     <div className="flex h-screen flex-col bg-base">
