@@ -15,28 +15,28 @@ export function ModelPicker({ client, disabled = false }: { client: BackendClien
   return (
     <div className="flex flex-col gap-2">
       {models && !models.available && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
+        <p className="text-[13px] text-fg-2">
           Ollama is not running ({models.error}). Install it from ollama.com, pull a vision model, then{' '}
-          <button type="button" className="underline" onClick={refresh}>
+          <button type="button" className="text-accent underline underline-offset-2" onClick={refresh}>
             retry
           </button>
           .
         </p>
       )}
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-3 text-[14px]">
         Model
         <select
           value={models?.selected ?? ''}
           onChange={(e) => client.send({ ...envelope('model.select'), payload: { name: e.target.value } })}
           disabled={!models?.available || disabled}
-          className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+          className="select"
         >
           <option value="" disabled>
             {visionModels.length ? 'Choose a vision model' : 'No vision models installed'}
           </option>
           {visionModels.map((m) => (
             <option key={m.name} value={m.name}>
-              {m.name} ({m.cloud ? 'cloud · Anthropic' : `${(m.size_bytes / 1e9).toFixed(1)} GB`}{m.vision === null ? ', vision unknown' : ''})
+              {m.name} ({m.cloud ? `cloud · ${m.provider}` : `${(m.size_bytes / 1e9).toFixed(1)} GB`}{m.vision === null ? ', vision unknown' : ''})
             </option>
           ))}
         </select>
