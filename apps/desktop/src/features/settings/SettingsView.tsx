@@ -7,8 +7,8 @@ import { ModelPicker } from './ModelPicker'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="font-medium">{title}</h2>
+    <section aria-label={title} className="panel flex flex-col gap-4">
+      <h2 className="text-[15px] font-medium">{title}</h2>
       {children}
     </section>
   )
@@ -16,11 +16,11 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex items-start gap-3">
+      <input type="checkbox" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
-        <span className="block text-xs text-zinc-500">{hint}</span>
+        <span className="mt-1 block max-w-[60ch] text-[13px] text-fg-3">{hint}</span>
       </span>
     </label>
   )
@@ -47,7 +47,7 @@ export function SettingsView({ client }: { client: BackendClient }) {
     })
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <Group title="Permissions">
         <Toggle
           label="Allow screen capture"
@@ -61,34 +61,35 @@ export function SettingsView({ client }: { client: BackendClient }) {
           checked={permissions?.automation ?? false}
           onChange={(v) => setPermission({ automation: v })}
         />
-        <p className="text-xs text-zinc-500">For your safety these reset every time OpenSkydive starts.</p>
+        <p className="text-[12px] text-fg-3">For your safety these reset every time OpenSkydive starts.</p>
       </Group>
 
       <Group title="Model">
         <ModelPicker client={client} />
-        <p className="text-xs text-zinc-500">
-          Local models run in Ollama on this computer (slow without a GPU). The cloud model (Claude, from Anthropic) is much faster and
-          more capable, and is used only if you pick it and allow it below.
+        <p className="max-w-[68ch] text-[13px] text-fg-3">
+          Local models run in Ollama on this computer (slow without a GPU). Cloud models (Claude from Anthropic, or Groq) are much
+          faster, and are used only if you pick one and allow it below.
         </p>
         <Toggle
-          label="Allow sending screenshots to the cloud model (Anthropic)"
-          hint="When the cloud model is selected, each question or task step sends a screenshot and the on-screen text to Anthropic’s API, billed to your Anthropic account. Local models never send anything. Resets every launch."
+          label="Allow sending screenshots to the cloud model (Anthropic or Groq)"
+          hint="When a cloud model is selected, each question or task step sends a screenshot and the on-screen text to that provider’s API, billed to your account there. Local models never send anything. Resets every launch."
           checked={permissions?.cloud ?? false}
           onChange={(v) => setPermission({ cloud: v })}
         />
-        <p className="text-xs text-zinc-500">
-          To use Claude, sign in once with Anthropic’s <code>ant</code> CLI (<code>ant auth login</code>) or set the{' '}
-          <code>ANTHROPIC_API_KEY</code> environment variable, then restart OpenSkydive.
+        <p className="max-w-[68ch] text-[13px] text-fg-3">
+          To use Claude, sign in once with Anthropic’s <code className="kbd">ant</code> CLI (<code className="kbd">ant auth login</code>) or
+          set <code className="kbd">ANTHROPIC_API_KEY</code>. To use Groq, set <code className="kbd">GROQ_API_KEY</code>. Then restart
+          OpenSkydive.
         </p>
       </Group>
 
       <Group title="Voice">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-3 text-[14px]">
           Microphone
           <select
             value={prefs.micDevice ?? ''}
             onChange={(e) => setPref('micDevice', e.target.value === '' ? null : Number(e.target.value))}
-            className="max-w-72 rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+            className="select max-w-72"
           >
             <option value="">Default</option>
             {devices?.inputs.map((d) => (
@@ -115,9 +116,8 @@ export function SettingsView({ client }: { client: BackendClient }) {
       <PhoneSettings client={client} />
 
       <Group title="Shortcuts">
-        <p className="text-sm">
-          <kbd className="rounded border px-1">Ctrl</kbd>+<kbd className="rounded border px-1">Alt</kbd>+
-          <kbd className="rounded border px-1">Esc</kbd> — emergency stop, from anywhere. Moving the mouse into the top-left
+        <p className="text-[14px] leading-7 text-fg-2">
+          <kbd className="kbd">Ctrl</kbd> <kbd className="kbd">Alt</kbd> <kbd className="kbd">Esc</kbd> — emergency stop, from anywhere. Moving the mouse into the top-left
           screen corner also stops automation.
         </p>
       </Group>
