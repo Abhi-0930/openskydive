@@ -1,3 +1,4 @@
+import { Mic } from 'lucide-react'
 import { useRef } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import { useApp } from '../../stores/app'
@@ -35,10 +36,11 @@ export function TalkButton({ client, compact = false }: { client: BackendClient;
       onPointerLeave={release}
       onKeyDown={(e) => key(e, true)}
       onKeyUp={(e) => key(e, false)}
-      className={`rounded font-medium text-white ${compact ? 'px-3 py-1.5 text-sm' : 'px-4 py-2'} ${
-        listening ? 'bg-red-600' : 'bg-zinc-800 hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600'
-      }`}
+      className={`inline-flex select-none items-center justify-center gap-2 rounded-lg border font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.98] ${
+        compact ? 'h-8 px-3 text-[13px]' : 'h-11 px-5 text-[14px]'
+      } ${listening ? 'border-accent bg-accent text-accent-ink' : 'border-fg/8 bg-raised text-fg hover:bg-hover'}`}
     >
+      <Mic aria-hidden size={16} strokeWidth={1.5} />
       {listening ? 'Listening… release to send' : 'Hold to talk'}
     </button>
   )
