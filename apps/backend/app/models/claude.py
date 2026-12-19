@@ -100,7 +100,7 @@ class ClaudeProvider:
             # Not signed in (the SDK raises TypeError when it finds no credentials) or offline:
             # still offer the model; using it explains how to sign in.
             log.info("Could not read Claude model details (%s)", type(e).__name__)
-        return [ModelInfo(self.model, 0, vision, True, context, cloud=True)]
+        return [ModelInfo(self.model, 0, vision, True, context, cloud=True, provider="Anthropic")]
 
     async def load(self, model: str) -> None:
         pass  # nothing to load: the model runs at Anthropic
@@ -158,19 +158,19 @@ class ClaudeProvider:
 
 
 class ModelRouter:
-    """Local models (Ollama) plus the optional cloud model, behind one ModelProvider."""
+    """Local models (Ollama) plus optional cloud models (Claude, Groq), behind one provider."""
 
-    def __init__(self, local: Any, cloud: ClaudeProvider | None) -> None:
-        self.local, self.cloud = local, cloud
+    def __init__(self, local: Any, clouds: list[Any]) -> None:
+        self.local, self.clouds = local, clouds
 
     def is_cloud(self, model: str | None) -> bool:
-        return self.cloud is not None and model == self.cloud.model
+        return any(c.model == model for c in self.clouds)
 
     def _for(self, model: str) -> Any:
-        return self.cloud if self.is_cloud(model) else self.local
+        return next((c for c in self.clouds if c.model == model), self.local)
 
     async def list_models(self) -> list[ModelInfo]:
-        cloud = await self.cloud.list_models() if self.cloud else []
+        cloud = [m for c in self.clouds for m in await c.list_models()]
         local: list[ModelInfo]
         try:
             local = await self.local.list_models()
@@ -193,6 +193,6 @@ class ModelRouter:
         return stream
 
     async def aclose(self) -> None:
-        for p in (self.local, self.cloud):
-            if p is not None and hasattr(p, "aclose"):
+        for p in (self.local, *self.clouds):
+            if hasattr(p, "aclose"):
                 await p.aclose()
