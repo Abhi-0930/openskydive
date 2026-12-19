@@ -4,7 +4,9 @@ Same rules as the Claude provider: used only when chosen AND the "cloud" permiss
 key is read from the GROQ_API_KEY environment variable at request time; it is never stored.
 """
 
+import asyncio
 import json
+import logging
 import os
 from collections.abc import AsyncIterator
 from typing import Any
@@ -14,7 +16,11 @@ import httpx2
 from app.models.base import ModelError, ModelInfo
 from app.models.claude import to_claude_schema
 
+log = logging.getLogger(__name__)
+
 BASE_URL = "https://api.groq.com/openai/v1"
+MAX_RETRIES = 4  # waits on 429 before giving up
+MAX_WAIT_S = 30.0  # longer waits (daily limit) fail at once with Groq's message
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"  # listed by Groq as image-capable, with strict JSON schema
 KEY_HINT = 'Create a key at console.groq.com and set it: setx GROQ_API_KEY "<key>", then restart.'
 
@@ -86,29 +92,51 @@ class GroqProvider:
                         "schema": to_claude_schema(json_schema),
                     },
                 }
-                res = await self._http.post("/chat/completions", json=body, headers=headers)
+                for attempt in range(MAX_RETRIES + 1):
+                    res = await self._http.post("/chat/completions", json=body, headers=headers)
+                    if not await self._wait_if_limited(res.status_code, res.headers, attempt):
+                        break
                 self._raise_for(res.status_code, res.content, res.headers.get("retry-after"))
                 yield res.json()["choices"][0]["message"].get("content") or ""
                 return
             body["stream"] = True
-            async with self._http.stream(
-                "POST", "/chat/completions", json=body, headers=headers
-            ) as res:
-                if res.status_code != 200:
-                    self._raise_for(
-                        res.status_code, await res.aread(), res.headers.get("retry-after")
-                    )
-                async for line in res.aiter_lines():
-                    if not line.startswith("data:"):
+            for attempt in range(MAX_RETRIES + 1):
+                async with self._http.stream(
+                    "POST", "/chat/completions", json=body, headers=headers
+                ) as res:
+                    if await self._wait_if_limited(res.status_code, res.headers, attempt):
                         continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        return
-                    delta = json.loads(data)["choices"][0].get("delta", {})
-                    if text := delta.get("content"):
-                        yield text
+                    if res.status_code != 200:
+                        self._raise_for(
+                            res.status_code, await res.aread(), res.headers.get("retry-after")
+                        )
+                    async for line in res.aiter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            return
+                        delta = json.loads(data)["choices"][0].get("delta", {})
+                        if text := delta.get("content"):
+                            yield text
+                    return
         except httpx2.HTTPError as e:
             raise ModelError(f"Could not reach Groq: {e}") from e
+
+    @staticmethod
+    async def _wait_if_limited(status: int, headers: httpx2.Headers, attempt: int) -> bool:
+        """On a short rate limit (the free plan's tokens per minute), wait as told and retry."""
+        if status != 429 or attempt >= MAX_RETRIES:
+            return False
+        try:
+            wait = float(headers.get("retry-after", "2"))
+        except ValueError:
+            wait = 2.0
+        if wait > MAX_WAIT_S:
+            return False  # e.g. the daily limit: fail now with Groq's message instead of hanging
+        log.info("Groq rate limit; retrying in %.0f s (attempt %d)", wait, attempt + 1)
+        await asyncio.sleep(max(wait, 1.0))
+        return True
 
     @staticmethod
     def _raise_for(status: int, content: bytes, retry_after: str | None) -> None:
@@ -122,7 +150,7 @@ class GroqProvider:
             raise ModelError(f"Groq rejected the API key. {KEY_HINT}")
         if status == 429:
             wait = f" Try again in {retry_after} s." if retry_after else ""
-            raise ModelError(f"Groq rate limit reached (free plan: about 10 requests/min).{wait}")
+            raise ModelError(f"Groq rate limit reached: {message}{wait}")
         raise ModelError(f"Groq error: {message}")
 
     async def aclose(self) -> None:
