@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { ErrorBoundary } from './features/shell/ErrorBoundary'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -13,7 +14,9 @@ const inApp = typeof window.openskydive !== 'undefined'
 createRoot(root).render(
   <StrictMode>
     {inApp ? (
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     ) : (
       <main className="mx-auto max-w-md p-6 text-[13px]">
         <h1 className="mb-2 text-[18px] font-medium">Open OpenSkydive in its own window</h1>
