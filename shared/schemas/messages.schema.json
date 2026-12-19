@@ -1038,6 +1038,11 @@
           "title": "Name",
           "type": "string"
         },
+        "provider": {
+          "default": "Ollama",
+          "title": "Provider",
+          "type": "string"
+        },
         "size_bytes": {
           "title": "Size Bytes",
           "type": "integer"
@@ -1071,7 +1076,8 @@
         "vision",
         "tools",
         "context_length",
-        "cloud"
+        "cloud",
+        "provider"
       ],
       "title": "ModelInfo",
       "type": "object"
