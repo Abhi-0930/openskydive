@@ -87,7 +87,7 @@ describe('PhonePanel', () => {
       elements: [{ element_id: 0, control_type: 'EditText', name: 'PIN', resource_id: 'pin', password: true }],
     })
     expect(screen.getByRole('img', { name: 'Phone screen' })).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Phone elements' })).toHaveTextContent('0: EditText “PIN” 🔒')
+    expect(screen.getByRole('list', { name: 'Phone elements' })).toHaveTextContent('0: EditText “PIN” · password')
 
     fireEvent.click(screen.getByRole('button', { name: 'Run on phone' }))
     const run = sent.at(-1)!
