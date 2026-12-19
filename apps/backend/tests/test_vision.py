@@ -103,6 +103,7 @@ def test_lists_models_with_reported_capabilities(vclient: TestClient) -> None:
             "tools": False,
             "context_length": 32768,
             "cloud": False,
+            "provider": "Ollama",
         }
         assert by_name["text:8b"]["vision"] is False
 
