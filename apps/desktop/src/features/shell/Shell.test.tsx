@@ -80,7 +80,7 @@ describe('history views', () => {
     expect(screen.getByRole('list', { name: 'Conversation' })).toHaveTextContent('Open Calculator')
     expect(screen.getByRole('region', { name: 'Activity timeline' })).toHaveTextContent('✓open_application')
     fireEvent.click(screen.getByRole('button', { name: 'Clear history' }))
-    expect(screen.getByText('Nothing yet.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing yet')).toBeInTheDocument()
   })
 })
 
@@ -90,7 +90,7 @@ describe('cloud model', () => {
     error: null,
     models: [
       { name: 'qwen2.5vl:3b', size_bytes: 3.2e9, vision: true, tools: false, context_length: 4096, cloud: false },
-      { name: 'claude-opus-5-5', size_bytes: 0, vision: true, tools: true, context_length: 1000000, cloud: true },
+      { name: 'claude-opus-5-5', size_bytes: 0, vision: true, tools: true, context_length: 1000000, cloud: true, provider: 'Anthropic' },
     ],
     selected: 'claude-opus-5-5',
   }
