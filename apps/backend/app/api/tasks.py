@@ -67,7 +67,12 @@ class TaskSession:
 
     async def _target(self, device: str, instruction: str) -> Target:
         if device == "desktop":
-            return DesktopTarget(self._state.executor, self._state.settings.agent_image_width)
+            width = self._state.settings.agent_image_width
+            # Only the ModelRouter has it: a provider's own cap, e.g. Groq's smaller screenshots.
+            cap = getattr(self._state.models, "image_width_for", None)
+            if cap and (limit := cap(self._state.vision_model)):
+                width = min(width, limit)
+            return DesktopTarget(self._state.executor, width)
         name, executor = await ready_phone(self._state, device)
         return PhoneTarget(executor, name, instruction)
 
