@@ -48,6 +48,22 @@ screenshots are sent to Anthropic when you use it.
 2. Restart OpenSkydive. In **Settings → Model**, pick `claude-opus-5-5 (cloud · Anthropic)` and
    turn on **Allow sending screenshots to the cloud model**. That consent resets every launch.
 
+### Optional: Groq
+
+Groq runs open models in the cloud, very fast, with a free plan (about 10 requests a minute and
+100 a day, enough to try it; a task uses one request per step).
+
+1. Create a key at [console.groq.com/keys](https://console.groq.com/keys). Never paste it into
+   chats, issues or files.
+2. Set it for your user in PowerShell, then restart OpenSkydive:
+
+   ```powershell
+   setx GROQ_API_KEY "your-key"
+   ```
+
+3. In **Settings → Model**, pick `qwen/qwen3.8-27b (cloud · Groq)` and turn on **Allow sending
+   screenshots to the cloud model**.
+
 ## 3. First run
 
 - **Permissions:** in **Settings**, turn on **Allow screen capture** and, if you want the agent to
