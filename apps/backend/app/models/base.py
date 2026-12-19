@@ -14,6 +14,7 @@ class ModelInfo:
     tools: bool | None
     context_length: int | None
     cloud: bool = False  # runs at a cloud provider: screenshots leave the computer
+    provider: str = "Ollama"  # who runs it, shown in the model picker
 
 
 class ModelError(Exception):
