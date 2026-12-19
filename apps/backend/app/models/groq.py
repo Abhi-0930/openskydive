@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 BASE_URL = "https://api.groq.com/openai/v1"
 MAX_RETRIES = 4  # waits on 429 before giving up
-MAX_WAIT_S = 30.0  # longer waits (daily limit) fail at once with Groq's message
+MAX_WAIT_S = 65.0  # one per-minute window; longer waits (daily limit) fail at once
 DEFAULT_GROQ_MODEL = "qwen/qwen3.8-27b"  # listed by Groq as image-capable, with strict JSON schema
 KEY_HINT = 'Create a key at console.groq.com and set it: setx GROQ_API_KEY "<key>", then restart.'
 
@@ -44,6 +44,8 @@ def to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 class GroqProvider:
     name = "Groq"
+    # Free plan: 7,000 input tokens/min. Smaller desktop screenshots fit about 3 steps a minute.
+    image_width = 768
 
     def __init__(self, model: str, transport: httpx2.AsyncBaseTransport | None = None) -> None:
         self.model = model
