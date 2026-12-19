@@ -1,3 +1,4 @@
+import { Play, ShieldAlert, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import type { AgentStep, TaskConfirmPayload } from '../../services/ws/messages.gen'
@@ -104,17 +105,13 @@ export function TaskPanel({ client }: { client: BackendClient }) {
   }
 
 
+  const ok = 'text-ok'
+  const bad = 'text-[#ff8a8d]'
   return (
-    <section aria-label="Agent task" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-label="Agent task" className="flex flex-col gap-4 rounded-2xl border border-fg/8 bg-card p-6">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-medium">Do a task on</h2>
-        <select
-          aria-label="Device"
-          value={device}
-          disabled={!!taskId}
-          onChange={(e) => setDevice(e.target.value)}
-          className="rounded border border-zinc-300 bg-transparent px-1 text-sm dark:border-zinc-700"
-        >
+        <h2 className="text-[16px] font-medium">Do a task on</h2>
+        <select aria-label="Device" value={device} disabled={!!taskId} onChange={(e) => setDevice(e.target.value)} className="select">
           <option value="desktop">this computer</option>
           {phones.map((p) => (
             <option key={p.serial} value={p.serial}>
@@ -130,39 +127,44 @@ export function TaskPanel({ client }: { client: BackendClient }) {
           onChange={(e) => onInstruction(e.target.value)}
           maxLength={2000}
           placeholder={missing ?? 'e.g. Open Calculator and work out 12 + 30'}
-          className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+          className="field h-11 flex-1 text-[15px]"
         />
         {taskId ? (
-          <button type="button" onClick={cancel} className="btn">
+          <button type="button" onClick={cancel} className="btn h-11 px-4">
+            <X aria-hidden size={16} strokeWidth={1.5} />
             Cancel task
           </button>
         ) : (
-          <button type="submit" disabled={!!missing || !instruction.trim()} className="btn">
+          <button type="submit" disabled={!!missing || !instruction.trim()} className="btn-primary h-11 px-4">
+            <Play aria-hidden size={16} strokeWidth={1.5} />
             Start task
           </button>
         )}
       </form>
 
-      <label className="flex items-center gap-1 text-xs text-zinc-500">
-        <input type="checkbox" checked={voiceStarts} onChange={(e) => setPref('voiceStartsTasks', e.target.checked)} />
+      <label className="flex items-start gap-3 text-[13px] text-fg-2">
+        <input type="checkbox" className="switch" checked={voiceStarts} onChange={(e) => setPref('voiceStartsTasks', e.target.checked)} />
         Start tasks from voice (risky actions still ask first)
       </label>
 
       {confirm && (
-        <div role="alertdialog" aria-label="Confirm action" className="rounded border-2 border-amber-500 p-3">
-          <p className="font-medium">
-            The agent wants to{confirm.window ? <> act in <q>{confirm.window}</q></> : null}:
+        <div role="alertdialog" aria-label="Confirm action" className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-raised p-4">
+          <p className="flex items-center gap-2 font-medium">
+            <ShieldAlert aria-hidden size={16} strokeWidth={1.5} className="text-accent" />
+            <span>
+              The agent wants to{confirm.window ? <> act in <q>{confirm.window}</q></> : null}:
+            </span>
           </p>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="flex flex-col gap-1">
             {confirm.actions.map((a, i) => (
               <li key={i}>
-                <code>{describe(a)}</code>
+                <code className="rounded-md bg-deep px-2 py-1 font-mono text-[12px] text-fg-2">{describe(a)}</code>
               </li>
             ))}
           </ul>
-          {confirm.reason && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Expected: {confirm.reason}</p>}
-          <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => answer(true)} className="btn">
+          {confirm.reason && <p className="text-[13px] text-fg-2">Expected: {confirm.reason}</p>}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => answer(true)} className="btn-primary">
               Approve
             </button>
             <button type="button" onClick={() => answer(false)} className="btn">
@@ -173,42 +175,47 @@ export function TaskPanel({ client }: { client: BackendClient }) {
       )}
 
       {taskId && !confirm && (
-        <p className="text-sm text-zinc-500">
-          {progress}
-          {thinkingChars > 0 && ` (${thinkingChars} characters so far)`}
+        <p className="flex items-center gap-2 text-[13px] text-fg-2">
+          <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+          <span>
+            {progress}
+            {thinkingChars > 0 && ` (${thinkingChars} characters so far)`}
+          </span>
         </p>
       )}
       {steps.length > 0 && (
-        <ol aria-label="Task steps" className="flex flex-col gap-1 text-sm">
-          {steps.map((s) => (
-            <li key={s.index} className="rounded border border-zinc-200 p-2 dark:border-zinc-800">
-              <span className="font-medium">Step {s.index}</span>
-              {s.previous_step_succeeded !== null && (
-                <span className={s.previous_step_succeeded ? 'text-emerald-600' : 'text-red-600'}>
-                  {' '}
-                  · previous step {s.previous_step_succeeded ? 'verified' : 'did not work'}
+        <ol aria-label="Task steps" className="rail">
+          {steps.map((s) => {
+            const good = s.previous_step_succeeded !== false && s.text_verified !== false && s.actions.every((r) => r.status === 'succeeded')
+            return (
+              <li key={s.index} className="rail-item flex flex-col gap-1 py-1">
+                <span aria-hidden className="rail-tick">
+                  <span className={`h-2 w-2 rounded-full ${good ? 'bg-fg-3' : 'bg-bad'}`} />
                 </span>
-              )}
-              {s.text_verified !== null && (
-                <span className={s.text_verified ? 'text-emerald-600' : 'text-red-600'}>
-                  {' '}
-                  · result {s.text_verified ? 'seen on screen' : 'not on screen'}
-                </span>
-              )}{' '}
-              · {(s.model_ms / 1000).toFixed(0)} s
-              {s.actions.map((r) => (
-                <div key={r.id} className="text-xs">
-                  {r.status === 'succeeded' ? '✓' : '✗'} {r.type}
-                  {r.error && ` · ${r.error}`}
+                <div className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <span className="font-medium">Step {s.index}</span>
+                  {s.previous_step_succeeded !== null && (
+                    <span className={s.previous_step_succeeded ? ok : bad}>· previous step {s.previous_step_succeeded ? 'verified' : 'did not work'}</span>
+                  )}
+                  {s.text_verified !== null && (
+                    <span className={s.text_verified ? ok : bad}>· result {s.text_verified ? 'seen on screen' : 'not on screen'}</span>
+                  )}
+                  <span className="meta ml-auto">{(s.model_ms / 1000).toFixed(0)} s</span>
                 </div>
-              ))}
-              {s.expectation && <div className="text-xs text-zinc-500">Expecting: {s.expectation}</div>}
-            </li>
-          ))}
+                {s.actions.map((r) => (
+                  <div key={r.id} className="font-mono text-[12px] text-fg-2">
+                    <span className={r.status === 'succeeded' ? ok : bad}>{r.status === 'succeeded' ? '✓' : '✗'}</span> {r.type}
+                    {r.error && ` · ${r.error}`}
+                  </div>
+                ))}
+                {s.expectation && <div className="text-[12px] text-fg-3">Expecting: {s.expectation}</div>}
+              </li>
+            )
+          })}
         </ol>
       )}
       {outcome && (
-        <p aria-live="polite" className={outcome.status === 'succeeded' ? 'text-emerald-700' : 'text-red-600'}>
+        <p aria-live="polite" className={`text-[14px] ${outcome.status === 'succeeded' ? ok : bad}`}>
           Task {outcome.status}: {outcome.message}
         </p>
       )}
