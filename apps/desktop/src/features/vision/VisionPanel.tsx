@@ -1,3 +1,4 @@
+import { ScanEye } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { type BackendClient, envelope } from '../../services/ws/client'
 import type { VisionAnswerPayload } from '../../services/ws/messages.gen'
@@ -51,8 +52,11 @@ export function VisionPanel({ client }: { client: BackendClient }) {
   const canAsk = allowed && !!models?.selected && !pending && question.trim().length > 0
 
   return (
-    <section aria-label="Ask about the screen" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="text-sm font-medium">Ask about the screen</h2>
+    <section aria-label="Ask about the screen" className="panel flex flex-col gap-4">
+      <h2 className="panel-title">
+        <ScanEye aria-hidden size={16} strokeWidth={1.5} />
+        Ask about the screen
+      </h2>
       <ModelPicker client={client} disabled={!!pending} />
 
       <form onSubmit={ask} className="flex gap-2">
@@ -62,36 +66,36 @@ export function VisionPanel({ client }: { client: BackendClient }) {
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={2000}
           placeholder={allowed ? 'What is on my screen?' : 'Allow screen capture first'}
-          className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+          className="field flex-1"
         />
         {pending ? (
-          <button type="button" onClick={cancel} className="btn">
+          <button type="button" onClick={cancel} className="btn h-9">
             Cancel
           </button>
         ) : (
-          <button type="submit" disabled={!canAsk} className="btn">
+          <button type="submit" disabled={!canAsk} className="btn h-9">
             Ask
           </button>
         )}
       </form>
 
       {pending && (
-        <p role="status" className="text-sm text-zinc-500">
+        <p role="status" className="text-[13px] text-fg-3">
           {streamed ? `Thinking… ${streamed.length} characters` : 'Looking at the screen…'}
         </p>
       )}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-[13px] text-[#ff8a8d]">{error}</p>}
       {answer && (
-        <div className="flex flex-col gap-1">
-          <p>{answer.answer}</p>
+        <div className="flex flex-col gap-2 border-l border-fg/12 pl-4">
+          <p className="text-[15px] leading-6">{answer.answer}</p>
           {answer.observations.length > 0 && (
-            <ul className="list-disc pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+            <ul className="list-disc pl-5 text-[13px] text-fg-2 marker:text-fg-3">
               {answer.observations.map((o, i) => (
                 <li key={i}>{o}</li>
               ))}
             </ul>
           )}
-          <p className="text-xs text-zinc-500">
+          <p className="meta">
             {answer.model} · {(answer.duration_ms / 1000).toFixed(1)} s · {answer.image_width}×{answer.image_height}
           </p>
         </div>
