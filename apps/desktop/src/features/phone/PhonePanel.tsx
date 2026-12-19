@@ -55,14 +55,14 @@ export function PhonePanel({ client }: { client: BackendClient }) {
   }
 
   return (
-    <section aria-label="Phone tools" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <section aria-label="Phone tools" className="panel flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="font-medium">Phone</span>
         <select
           aria-label="Phone"
           value={chosen ?? ''}
           onChange={(e) => setSerial(e.target.value)}
-          className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+          className="select"
         >
           {phones.length === 0 && <option value="">No phone connected</option>}
           {phones.map((p) => (
@@ -74,23 +74,23 @@ export function PhonePanel({ client }: { client: BackendClient }) {
         <button type="button" className="btn" disabled={!allowed || !chosen} onClick={capture}>
           Capture phone screen
         </button>
-        {!allowed && <span className="text-xs text-zinc-500">Allow phone control in Settings first.</span>}
+        {!allowed && <span className="text-[12px] text-fg-3">Allow phone control in Settings first.</span>}
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-[13px] text-[#ff8a8d]">{error}</p>}
       {frame && (
         <div className="flex gap-3">
           <img
             src={`data:image/jpeg;base64,${frame.data}`}
             alt="Phone screen"
-            className="max-h-96 rounded border border-zinc-200 dark:border-zinc-800"
+            className="max-h-96 rounded-xl border border-fg/8 bg-deep"
           />
-          <div className="flex min-w-0 flex-col gap-1 text-xs">
-            <p className="text-zinc-500">In front: {frame.front_app ?? 'unknown'}</p>
+          <div className="flex min-w-0 flex-col gap-1 text-[12px]">
+            <p className="text-fg-3">In front: {frame.front_app ?? 'unknown'}</p>
             <ol aria-label="Phone elements" className="max-h-80 overflow-y-auto">
               {frame.elements.map((e) => (
                 <li key={e.element_id}>
-                  {e.element_id}: {e.control_type} “{e.name}”{e.password && ' 🔒'}
+                  {e.element_id}: {e.control_type} “{e.name}”{e.password && ' · password'}
                 </li>
               ))}
             </ol>
@@ -104,7 +104,7 @@ export function PhonePanel({ client }: { client: BackendClient }) {
         onChange={(e) => setScript(e.target.value)}
         rows={3}
         spellCheck={false}
-        className="rounded border border-zinc-300 bg-transparent p-2 font-mono text-xs dark:border-zinc-700"
+        className="rounded-lg border border-fg/8 bg-raised p-3 font-mono text-[12px] text-fg focus:border-accent/60 focus:outline-none"
       />
       <div>
         <button type="button" className="btn" disabled={!allowed || !chosen || !!batch} onClick={run}>
@@ -112,7 +112,7 @@ export function PhonePanel({ client }: { client: BackendClient }) {
         </button>
       </div>
       {records.length > 0 && (
-        <ol aria-label="Phone action results" className="text-sm">
+        <ol aria-label="Phone action results" className="text-[13px]">
           {records.map((r) => (
             <li key={r.id}>
               {r.status === 'succeeded' ? '✓' : '✗'} {r.type} · {r.duration_ms} ms{r.error && ` · ${r.error}`}
