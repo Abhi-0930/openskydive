@@ -1,3 +1,4 @@
+import { Square } from 'lucide-react'
 import { type BackendClient, type ConnectionState, envelope } from '../../services/ws/client'
 import { useApp } from '../../stores/app'
 import { useLatest } from '../connection/useLatest'
@@ -20,7 +21,7 @@ export function CompactBar({ client, state }: { client: BackendClient; state: Co
           ? current.text
           : voice?.speaking
             ? 'Speaking…'
-            : (lastReply?.text ?? 'Ready. Hold to talk, or expand to type.')
+            : (lastReply?.text ?? 'Ready · hold to talk, or expand to type')
 
   const stop = () => {
     if (current) client.send({ ...envelope('task.cancel'), payload: { task_id: current.taskId } })
@@ -28,16 +29,17 @@ export function CompactBar({ client, state }: { client: BackendClient; state: Co
   }
 
   return (
-    <div className="flex flex-1 items-center gap-2 px-3 py-2">
-      <p role="status" aria-label="Assistant status" className="line-clamp-2 flex-1 text-sm">
+    <div className="flex flex-1 items-center gap-2 px-4 py-2">
+      <p role="status" aria-label="Assistant status" className="line-clamp-2 flex-1 text-[13px] text-fg-2">
         {status}
       </p>
       {state.status === 'connected' && <TalkButton client={client} compact />}
       <button
         type="button"
         onClick={stop}
-        className="rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-40"
+        className="btn-danger"
       >
+        <Square aria-hidden size={14} strokeWidth={1.5} />
         Stop
       </button>
     </div>
