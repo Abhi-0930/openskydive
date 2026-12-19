@@ -120,6 +120,9 @@ async def test_router_sends_the_groq_model_to_groq(key: None) -> None:
     provider = FakeGroq().provider()
     router = ModelRouter(Local(), [provider])
     assert router.is_cloud(MODEL) and not router.is_cloud("qwen2.5vl:3b")
+    # Groq gets smaller desktop screenshots (token limits); other models keep the setting.
+    assert router.image_width_for(MODEL) == 768
+    assert router.image_width_for("qwen2.5vl:3b") is None and router.image_width_for(None) is None
     assert "".join([t async for t in router.chat_stream(MODEL, [{"role": "user", "content": "q"}])])
     await provider.aclose()
 
