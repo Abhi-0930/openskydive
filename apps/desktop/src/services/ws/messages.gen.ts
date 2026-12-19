@@ -400,7 +400,7 @@ export interface Wait {
   type: 'wait'
 }
 export interface OpenApplication {
-  name: 'notepad' | 'calculator' | 'paint' | 'explorer' | 'edge'
+  name: 'notepad' | 'calculator' | 'paint' | 'explorer' | 'edge' | 'vscode'
   type: 'open_application'
 }
 export interface BrowserNavigate {
