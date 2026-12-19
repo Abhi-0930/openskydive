@@ -15,6 +15,7 @@ APPLICATIONS: dict[str, str] = {
     "paint": "mspaint.exe",
     "explorer": "explorer.exe",
     "edge": "msedge.exe",
+    "vscode": "code.exe",  # Visual Studio Code, if installed (registered in App Paths)
 }
 
 NAMED_KEYS = (
