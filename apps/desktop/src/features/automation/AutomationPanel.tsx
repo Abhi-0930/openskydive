@@ -72,31 +72,31 @@ export function AutomationPanel({ client }: { client: BackendClient }) {
   }
 
   return (
-    <section aria-label="Computer control" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-label="Computer control" className="panel flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={allowed} onChange={(e) => setPermission(e.target.checked)} />
+        <label className="flex items-center gap-3">
+          <input type="checkbox" className="switch mt-0" checked={allowed} onChange={(e) => setPermission(e.target.checked)} />
           Allow computer control
         </label>
         <button
           type="button"
           onClick={stop}
-          className="rounded bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700"
+          className="btn-danger"
           title={`Also: ${STOP_SHORTCUT} anywhere, or push the mouse into the top-left screen corner`}
         >
           Stop ({STOP_SHORTCUT})
         </button>
       </div>
-      <p className="text-xs text-zinc-500">
+      <p className="text-[12px] text-fg-3">
         Actions really move the mouse and type. Only allowlisted actions run; there is no shell access.
       </p>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-[13px]">
         Preset
         <select
           defaultValue={FIRST_PRESET}
           onChange={(e) => setScript(JSON.stringify(PRESETS[e.target.value], null, 2))}
-          className="rounded border border-zinc-300 bg-transparent px-1 dark:border-zinc-700"
+          className="select"
         >
           {Object.keys(PRESETS).map((name) => (
             <option key={name}>{name}</option>
@@ -109,7 +109,7 @@ export function AutomationPanel({ client }: { client: BackendClient }) {
         onChange={(e) => setScript(e.target.value)}
         rows={8}
         spellCheck={false}
-        className="rounded border border-zinc-300 bg-transparent p-2 font-mono text-xs dark:border-zinc-700"
+        className="rounded-lg border border-fg/8 bg-raised p-3 font-mono text-[12px] text-fg focus:border-accent/60 focus:outline-none"
       />
       <div>
         <button type="button" disabled={!allowed || !!batch} onClick={run} className="btn">
@@ -117,24 +117,24 @@ export function AutomationPanel({ client }: { client: BackendClient }) {
         </button>
       </div>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-[13px] text-[#ff8a8d]">{error}</p>}
       {records.length > 0 && (
-        <ol aria-label="Action results" className="flex flex-col gap-1 text-sm">
+        <ol aria-label="Action results" className="flex flex-col gap-1 text-[13px]">
           {records.map((r) => (
-            <li key={r.id} className="rounded border border-zinc-200 p-2 dark:border-zinc-800">
-              <span className={r.status === 'succeeded' ? 'text-emerald-600' : 'text-red-600'}>{r.status}</span>{' '}
+            <li key={r.id} className="rounded-lg border border-fg/8 bg-raised p-3">
+              <span className={r.status === 'succeeded' ? 'text-ok' : 'text-[#ff8a8d]'}>{r.status}</span>{' '}
               <code>{r.type}</code> · {r.duration_ms} ms{r.error && ` · ${r.error}`}
               {r.result && (
                 <details>
-                  <summary className="cursor-pointer text-xs text-zinc-500">Result</summary>
-                  <pre className="max-h-48 overflow-auto text-xs">{JSON.stringify(r.result, shorten, 2)}</pre>
+                  <summary className="cursor-pointer text-[12px] text-fg-3">Result</summary>
+                  <pre className="max-h-48 overflow-auto text-[12px]">{JSON.stringify(r.result, shorten, 2)}</pre>
                 </details>
               )}
             </li>
           ))}
         </ol>
       )}
-      {outcome && <p aria-live="polite" className="text-sm">Batch {outcome}.</p>}
+      {outcome && <p aria-live="polite" className="text-[13px]">Batch {outcome}.</p>}
     </section>
   )
 }
