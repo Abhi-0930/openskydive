@@ -33,23 +33,23 @@ export function PhoneSettings({ client }: { client: BackendClient }) {
       placeholder={label}
       value={pair[key]}
       onChange={(e) => setPair({ ...pair, [key]: e.target.value })}
-      className={`${width} rounded border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700`}
+      className={`${width} field`}
     />
   )
 
   return (
-    <section aria-label="Phone" className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="font-medium">Phone (Android)</h2>
+    <section aria-label="Phone" className="panel flex flex-col gap-4">
+      <h2 className="text-[15px] font-medium">Phone (Android)</h2>
       {phones && !phones.available ? (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
+        <p className="text-[13px] text-fg-2">
           {phones.error} Then click{' '}
-          <button type="button" className="underline" onClick={refresh}>
+          <button type="button" className="text-accent underline underline-offset-2" onClick={refresh}>
             refresh
           </button>
           .
         </p>
       ) : (
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-[13px]">
           {phones?.devices.length ? (
             phones.devices.map((d) => (
               <p key={d.serial}>
@@ -57,20 +57,20 @@ export function PhoneSettings({ client }: { client: BackendClient }) {
               </p>
             ))
           ) : (
-            <p className="text-zinc-500">No phone connected.</p>
+            <p className="text-fg-3">No phone connected.</p>
           )}
           <div>
-            <button type="button" className="btn text-sm" onClick={refresh}>
+            <button type="button" className="btn" onClick={refresh}>
               Refresh
             </button>
           </div>
         </div>
       )}
 
-      <label className="flex items-start gap-2">
+      <label className="flex items-start gap-3">
         <input
           type="checkbox"
-          className="mt-1"
+          className="switch"
           checked={allowed}
           onChange={(e) =>
             client.send({ ...envelope('permission.set'), payload: { screen_capture: null, automation: null, phone: e.target.checked, cloud: null } })
@@ -78,25 +78,25 @@ export function PhoneSettings({ client }: { client: BackendClient }) {
         />
         <span>
           Allow phone control
-          <span className="block text-xs text-zinc-500">
+          <span className="block text-[12px] text-fg-3">
             The agent may see the phone’s screen and tap, swipe and type on it. Opening apps, Enter and Delete ask first. It never
             types passwords or unlocks the phone. Resets every launch.
           </span>
         </span>
       </label>
 
-      <details className="text-sm">
+      <details className="text-[13px]">
         <summary className="cursor-pointer">How to connect your phone</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-fg-2">
           <li>On the phone: Settings → About phone → tap “Build number” 7 times to unlock Developer options.</li>
           <li>Settings → System → Developer options → turn on USB debugging.</li>
           <li>Connect the USB cable, tap “Allow” on the phone, then click Refresh here.</li>
         </ol>
       </details>
 
-      <details className="text-sm">
+      <details className="text-[13px]">
         <summary className="cursor-pointer">Connect over Wi-Fi (Android 11+)</summary>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">
+        <p className="mt-2 text-fg-2">
           Developer options → Wireless debugging → “Pair device with pairing code”. Enter what the phone shows, and the port listed
           on the Wireless debugging page.
         </p>
@@ -105,7 +105,7 @@ export function PhoneSettings({ client }: { client: BackendClient }) {
           {field('pair_port', 'Pairing port', 'w-24')}
           {field('code', 'Pairing code', 'w-24')}
           {field('connect_port', 'Connect port', 'w-24')}
-          <button type="submit" className="btn text-sm">
+          <button type="submit" className="btn">
             Pair
           </button>
         </form>
