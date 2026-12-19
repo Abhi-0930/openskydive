@@ -19,6 +19,7 @@ from app.config import Settings, _is_loopback
 from app.logging_setup import configure_logging
 from app.models.base import ModelProvider
 from app.models.claude import ClaudeProvider, ModelRouter
+from app.models.groq import GroqProvider
 from app.models.ollama import OllamaProvider
 from app.perception.windows import enable_dpi_awareness
 from app.voice.service import Recorder, Speaker, Transcriber
@@ -42,7 +43,10 @@ def create_app(settings: Settings, models: ModelProvider | None = None) -> FastA
     app.state.screen_capture_allowed = False  # explicit user grant required, never persisted
     app.state.models = models or ModelRouter(
         OllamaProvider(settings.ollama_url),
-        ClaudeProvider(settings.cloud_model) if settings.cloud_model else None,
+        [
+            *([ClaudeProvider(settings.cloud_model)] if settings.cloud_model else []),
+            *([GroqProvider(settings.groq_model)] if settings.groq_model else []),
+        ],
     )
     app.state.cloud_allowed = False  # explicit user grant required, never persisted
     app.state.vision_model = settings.vision_model
