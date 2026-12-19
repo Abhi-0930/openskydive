@@ -68,7 +68,8 @@ Rules:
 - To start an application use open_application; never click the taskbar or Start menu.
 - Focus the target application before typing; keyboard input goes to the active window.
 - The window titled "OpenSkydive" is you: never try to click or type into it.
-- Available applications for open_application: notepad, calculator, paint, explorer, edge.
+- Available applications for open_application: notepad, calculator, paint, explorer, edge,
+  vscode (Visual Studio Code).
 
 Example first step for the task "Open Paint":
 {{"previous_step_succeeded": null, "verification_note": "Paint is not open yet", "done": false,
