@@ -198,7 +198,7 @@ async def test_lists_cloud_model_with_details_and_router_merges() -> None:
         async def list_models(self) -> list[ModelInfo]:
             raise ModelError("Ollama is not reachable")
 
-    router = ModelRouter(Down(), cloud)
+    router = ModelRouter(Down(), [cloud])
     assert [m.name for m in await router.list_models()] == ["claude-opus-5-5"]
     assert router.is_cloud("claude-opus-5-5") and not router.is_cloud("qwen2.5vl:3b")
     await cloud.aclose()
