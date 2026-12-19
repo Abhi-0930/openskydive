@@ -10,23 +10,23 @@ export function ConversationView() {
   useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [conversation.length])
 
   if (conversation.length === 0) {
-    return <p className="text-sm text-zinc-500">Ask about your screen or give a task, by typing or holding Hold to talk.</p>
+    return <p className="text-[13px] text-fg-3">Ask about your screen or give a task, by typing or with Hold to talk</p>
   }
   return (
-    <ol aria-label="Conversation" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+    <ol aria-label="Conversation" className="flex max-h-80 flex-col gap-2 overflow-y-auto">
       {conversation.map((e) => (
         <li key={e.id} className={`flex ${e.role === 'user' ? 'justify-end' : 'justify-start'}`}>
           <div
-            className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+            className={`max-w-[80%] rounded-xl px-4 py-2 text-[14px] ${
               e.role === 'user'
-                ? 'bg-cyan-700 text-white'
+                ? 'bg-raised text-fg'
                 : e.failed
-                  ? 'bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200'
-                  : 'bg-zinc-100 dark:bg-zinc-800'
+                  ? 'border border-bad/30 bg-bad/10 text-[#ff8a8d]'
+                  : 'border border-fg/8 bg-card text-fg'
             }`}
           >
             {e.text}
-            <span className="ml-2 text-[10px] opacity-60">{time(e.at)}</span>
+            <span className="meta ml-2">{time(e.at)}</span>
           </div>
         </li>
       ))}
