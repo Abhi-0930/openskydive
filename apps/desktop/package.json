@@ -19,6 +19,7 @@
     "package": "npm run package:backend && electron-vite build && electron-builder --win"
   },
   "dependencies": {
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
