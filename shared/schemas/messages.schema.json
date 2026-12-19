@@ -1404,7 +1404,8 @@
             "calculator",
             "paint",
             "explorer",
-            "edge"
+            "edge",
+            "vscode"
           ],
           "title": "Name",
           "type": "string"
