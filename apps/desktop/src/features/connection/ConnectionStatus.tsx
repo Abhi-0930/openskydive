@@ -9,25 +9,25 @@ const LABELS: Record<Status, string> = {
 }
 
 const DOT: Record<Status, string> = {
-  connecting: 'bg-amber-400',
-  connected: 'bg-emerald-500',
-  reconnecting: 'bg-amber-400',
-  failed: 'bg-red-500',
-  closed: 'bg-zinc-400',
+  connecting: 'bg-fg-3 animate-pulse',
+  connected: 'bg-ok',
+  reconnecting: 'bg-fg-3 animate-pulse',
+  failed: 'bg-bad',
+  closed: 'bg-fg-3',
 }
 
 export function ConnectionStatus({ state }: { state: ConnectionState }) {
   const { status, session, lastError, latencyMs } = state
   return (
-    <section aria-label="Backend connection" className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <section aria-label="Backend connection" className="panel">
       <div className="flex items-center gap-2">
-        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${DOT[status]}`} />
+        <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[status]}`} />
         <span role="status" className="font-medium">
           {LABELS[status]}
         </span>
       </div>
       {session && (
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[13px] text-fg-3 [&_dd]:font-mono [&_dd]:text-fg-2 [&_dd]:tabular-nums">
           <dt>Backend</dt>
           <dd>v{session.server_version}</dd>
           <dt>Session</dt>
@@ -41,7 +41,7 @@ export function ConnectionStatus({ state }: { state: ConnectionState }) {
         </dl>
       )}
       {lastError && status !== 'connected' && (
-        <p className="mt-3 text-sm text-red-600 dark:text-red-400">{lastError}</p>
+        <p className="mt-4 text-[13px] text-[#ff8a8d]">{lastError}</p>
       )}
     </section>
   )
