@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     # Optional cloud model (Claude). Empty = not offered. It is used only when chosen AND the
     # "cloud" permission is on; credentials come from ANTHROPIC_API_KEY or `ant auth login`.
     cloud_model: str = "claude-opus-5-5"
+    # Optional Groq model (fast, free tier); key from the GROQ_API_KEY environment variable.
+    groq_model: str = "qwen/qwen3.8-27b"
 
     # Android phone control through Google's adb (winget install Google.PlatformTools).
     adb_path: str = "adb"
