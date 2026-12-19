@@ -18,9 +18,14 @@ class FakeGroq:
         self.requests: list[httpx2.Request] = []
         self.status = 200
         self.headers: dict[str, str] = {}
+        self.limited = 0  # answer this many requests with 429 first
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
+        if self.limited:
+            self.limited -= 1
+            limit = {"error": {"message": "TPM"}}
+            return httpx2.Response(429, json=limit, headers={"retry-after": "3"})
         if self.status != 200:
             return httpx2.Response(
                 self.status, json={"error": {"message": "nope"}}, headers=self.headers
@@ -91,7 +96,7 @@ async def test_plain_answers_stream(key: None) -> None:
 
 @pytest.mark.parametrize(
     ("status", "headers", "match"),
-    [(401, {}, "rejected the API key"), (429, {"retry-after": "7"}, "Try again in 7 s")],
+    [(401, {}, "rejected the API key"), (429, {"retry-after": "60"}, "nope Try again in 60 s")],
 )
 async def test_errors_are_explained(
     key: None, status: int, headers: dict[str, str], match: str
@@ -116,4 +121,22 @@ async def test_router_sends_the_groq_model_to_groq(key: None) -> None:
     router = ModelRouter(Local(), [provider])
     assert router.is_cloud(MODEL) and not router.is_cloud("qwen2.5vl:3b")
     assert "".join([t async for t in router.chat_stream(MODEL, [{"role": "user", "content": "q"}])])
+    await provider.aclose()
+
+
+@pytest.mark.parametrize("schema", [None, {"type": "object", "properties": {}}])
+async def test_short_rate_limits_wait_and_retry(
+    key: None, monkeypatch: pytest.MonkeyPatch, schema: dict[str, Any] | None
+) -> None:
+    waits: list[float] = []
+
+    async def no_sleep(s: float) -> None:
+        waits.append(s)
+
+    monkeypatch.setattr("app.models.groq.asyncio.sleep", no_sleep)
+    fake = FakeGroq()
+    fake.limited = 2
+    provider = fake.provider()
+    out = [t async for t in provider.chat_stream(MODEL, [{"role": "user", "content": "q"}], schema)]
+    assert out and waits == [3.0, 3.0] and len(fake.requests) == 3
     await provider.aclose()
