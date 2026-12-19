@@ -1046,6 +1046,7 @@ export interface ModelInfo {
   cloud: boolean
   context_length: number | null
   name: string
+  provider: string
   size_bytes: number
   tools: boolean | null
   vision: boolean | null
