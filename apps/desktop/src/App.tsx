@@ -1,3 +1,4 @@
+import { ListTree, type LucideIcon, MessageSquare, ShieldOff, SlidersHorizontal, Wrench } from 'lucide-react'
 import { useEffect } from 'react'
 import { AutomationPanel } from './features/automation/AutomationPanel'
 import { ConnectionStatus } from './features/connection/ConnectionStatus'
@@ -22,20 +23,21 @@ function PermissionsHint({ client, onOpen }: { client: BackendClient; onOpen: ()
   const p = useLatest(client, 'permission.state')?.payload
   if (p?.screen_capture && p.automation) return null
   return (
-    <p className="flex items-center gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-      {!p?.screen_capture ? 'Screen capture is off, so OpenSkydive cannot see your screen.' : 'Computer control is off, so tasks cannot run.'}
-      <button type="button" onClick={onOpen} className="ml-auto underline">
+    <div className="flex items-center gap-3 rounded-xl border border-fg/8 bg-card px-4 py-3 text-[13px] text-fg-2">
+      <ShieldOff aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-fg-3" />
+      {!p?.screen_capture ? 'Screen capture is off, so OpenSkydive cannot see your screen' : 'Computer control is off, so tasks cannot run'}
+      <button type="button" onClick={onOpen} className="btn ml-auto">
         Open Settings
       </button>
-    </p>
+    </div>
   )
 }
 
-const TABS: { id: View; label: string }[] = [
-  { id: 'assistant', label: 'Assistant' },
-  { id: 'activity', label: 'Activity' },
-  { id: 'settings', label: 'Settings' },
-  { id: 'tools', label: 'Tools' },
+const TABS: { id: View; label: string; icon: LucideIcon }[] = [
+  { id: 'assistant', label: 'Assistant', icon: MessageSquare },
+  { id: 'activity', label: 'Activity', icon: ListTree },
+  { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
+  { id: 'tools', label: 'Tools', icon: Wrench },
 ]
 
 export function App() {
@@ -63,52 +65,55 @@ export function App() {
   useEffect(() => window.openskydive.setWindowMode(expanded ? 'expanded' : 'compact'), [expanded])
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col bg-base">
       <TitleBar status={state.status} />
       {!expanded &&
         (client ? (
           <CompactBar client={client} state={state} />
         ) : (
-          <p className="flex-1 px-3 py-2 text-sm">{state.lastError ?? 'Starting…'}</p>
+          <p className="flex-1 px-4 py-3 text-[13px] text-fg-2">{state.lastError ?? 'Starting…'}</p>
         ))}
 
       {/* Views stay mounted while hidden so running tasks keep their state and listeners. */}
       <div hidden={!expanded} className="min-h-0 flex-1 flex-col [&:not([hidden])]:flex">
-        <nav role="tablist" aria-label="Views" className="flex gap-1 border-b border-zinc-200 px-3 dark:border-zinc-800">
-          {TABS.map((t) => (
+        <nav role="tablist" aria-label="Views" className="flex gap-1 border-b border-fg/8 bg-deep px-4 pb-2">
+          {TABS.map(({ id, label, icon: Icon }) => (
             <button
-              key={t.id}
+              key={id}
               type="button"
               role="tab"
-              aria-selected={view === t.id}
-              onClick={() => setView(t.id)}
-              className={`px-3 py-2 text-sm ${view === t.id ? 'border-b-2 border-cyan-700 font-medium' : 'text-zinc-500'}`}
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] transition-colors duration-150 ${
+                view === id ? 'bg-raised text-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'text-fg-3 hover:text-fg-2'
+              }`}
             >
-              {t.label}
+              <Icon aria-hidden size={16} strokeWidth={1.5} />
+              {label}
             </button>
           ))}
         </nav>
-        <main className="min-h-0 flex-1 overflow-y-auto p-4">
+        <main className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           {!connected && <ConnectionStatus state={state} />}
           {/* Panels request their data on mount, so they mount only once connected. */}
           {client && connected && (
             <>
-              <div role="tabpanel" aria-label="Assistant" hidden={view !== 'assistant'} className="flex-col gap-4 [&:not([hidden])]:flex">
+              <div role="tabpanel" aria-label="Assistant" hidden={view !== 'assistant'} className="flex-col gap-6 [&:not([hidden])]:flex">
                 <PermissionsHint client={client} onOpen={() => setView('settings')} />
-                <ConversationView />
-                <VoiceBar client={client} />
                 <TaskPanel client={client} />
+                <VoiceBar client={client} />
+                <ConversationView />
                 <VisionPanel client={client} />
               </div>
               <div role="tabpanel" aria-label="Activity" hidden={view !== 'activity'}>
                 <ActivityView />
               </div>
-              <div role="tabpanel" aria-label="Settings" hidden={view !== 'settings'} className="flex-col gap-4 [&:not([hidden])]:flex">
+              <div role="tabpanel" aria-label="Settings" hidden={view !== 'settings'} className="flex-col gap-6 [&:not([hidden])]:flex">
                 <SettingsView client={client} />
                 <ConnectionStatus state={state} />
               </div>
-              <div role="tabpanel" aria-label="Tools" hidden={view !== 'tools'} className="flex-col gap-4 [&:not([hidden])]:flex">
-                <p className="text-xs text-zinc-500">Developer tools: capture the screen and run allowlisted actions directly.</p>
+              <div role="tabpanel" aria-label="Tools" hidden={view !== 'tools'} className="flex-col gap-6 [&:not([hidden])]:flex">
+                <p className="text-[13px] text-fg-3">Developer tools: capture the screen and run allowlisted actions directly</p>
                 <ScreenPanel client={client} />
                 <AutomationPanel client={client} />
                 <PhonePanel client={client} />
