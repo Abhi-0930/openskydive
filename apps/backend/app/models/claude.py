@@ -166,6 +166,10 @@ class ModelRouter:
     def is_cloud(self, model: str | None) -> bool:
         return any(c.model == model for c in self.clouds)
 
+    def image_width_for(self, model: str | None) -> int | None:
+        """A provider's own screenshot width cap (e.g. Groq's token limits), else None."""
+        return getattr(self._for(model), "image_width", None) if model else None
+
     def _for(self, model: str) -> Any:
         return next((c for c in self.clouds if c.model == model), self.local)
 
