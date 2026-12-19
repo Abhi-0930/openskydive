@@ -544,6 +544,25 @@ gives up after 3 steps instead of running to the step limit.
 - **Not yet tested against the real API.** There were no credentials on the development machine.
   The SDK path was tested against a fake Messages API that streams the official event format.
 
+**Groq** (`app/models/groq.py`):
+
+- **Provider.** `GroqProvider` calls Groq's OpenAI-compatible API (`https://api.groq.com/openai/v1`)
+  with `httpx2`. The model is `qwen/qwen3.8-27b` by default (`OPENSKYDIVE_GROQ_MODEL`), a vision
+  model (at most 3 images per request).
+- **Structured output.** Decisions use `response_format` `json_schema` with `strict: true`, using the
+  same `to_claude_schema` adaptation (all fields required, `additionalProperties: false`). Groq
+  doesn't stream structured outputs, so decisions arrive in one piece; plain answers stream (SSE).
+- **Credentials.** Only `GROQ_API_KEY`, read on each request. OpenSkydive stores no key. With none,
+  the model is still listed and using it returns a hint.
+- **Routing and consent.** `ModelRouter` takes a list of cloud providers; each model reports its
+  `provider`, shown in the model picker. Groq uses the same cloud consent as Claude.
+- **Errors.** 401 becomes the key hint; 429 says the rate limit was reached and when to retry.
+- **Tested against a fake Groq server**, not the real API.
+
+**Interface.** The desktop UI uses one dark ink palette with a single sky-blue accent, lucide line
+icons, switches for permissions, and a tick rail beside task steps and the activity timeline. The
+tokens live in `src/index.css` (`@theme`).
+
 **Smarter agent** (desktop and phone):
 
 - **A text check that doesn't rely on the model.** Each step names an `expected_text` (for
