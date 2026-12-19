@@ -7,7 +7,7 @@ result of each step. Local models first (Ollama); cloud providers optional.
 > **Install:** download the Windows installer from [Releases](https://github.com/Abhi-0930/openskydive/releases)
 > and follow [docs/INSTALL.md](docs/INSTALL.md). The sections below are for building from source.
 >
-> **New: optional cloud model.** Pick Claude (Anthropic) in Settings for much faster, more capable
+> **New: optional cloud models.** Pick Claude (Anthropic) or Groq in Settings for much faster
 > questions and tasks. It needs your explicit consent, which resets each launch. Local models stay the default.
 >
 > **Status: Phase 10 (Android phone control).** Connect an Android phone over USB or Wi-Fi
